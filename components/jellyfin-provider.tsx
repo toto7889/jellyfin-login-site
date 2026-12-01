@@ -1,11 +1,8 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import { authenticate, authenticateWithQuickConnect, checkServerHealth, type JellyfinSession, type ServerHealth } from "@/lib/jellyfin"
-
-const STORAGE_KEY = "jf_session"
+import { checkServerHealth, getDeviceId, type JellyfinSession, type ServerHealth } from "@/lib/jellyfin"
 const PREFS_KEY = "jf_preferences"
-const BLOCKED_IPS_KEY = "jf_blocked_ips"
 
 const FALLBACK_IP = "IP non disponible"
 
@@ -17,14 +14,11 @@ type JellyfinContextValue = {
   preferences: Preferences
   login: (username: string, password: string) => Promise<void>
   loginWithQuickConnect: (secret: string) => Promise<void>
-  logout: () => void
+  logout: () => Promise<void>
   toggleFavorite: (itemId: string) => void
   updatePreferences: (changes: Partial<Preferences>) => void
   currentIp: string
   publicIpVerified: boolean
-  blockedIps: string[]
-  blockIp: (ip: string) => void
-  unblockIp: (ip: string) => void
 }
 
 const defaults: Preferences = { compact: false, accent: "red", favorites: [], autoplay: true, reduceMotion: false, tvMode: false }
@@ -34,22 +28,25 @@ export function JellyfinProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<JellyfinSession | null>(null)
   const [serverHealth, setServerHealth] = useState<ServerHealth | null>(null)
   const [preferences, setPreferences] = useState<Preferences>(defaults)
-  const [blockedIps, setBlockedIps] = useState<string[]>([])
   const [currentIp, setCurrentIp] = useState(FALLBACK_IP)
   const [publicIpVerified, setPublicIpVerified] = useState(false)
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
     try {
-      const rawSession = window.localStorage.getItem(STORAGE_KEY)
       const rawPrefs = window.localStorage.getItem(PREFS_KEY)
-      const rawBlockedIps = window.localStorage.getItem(BLOCKED_IPS_KEY)
-      if (rawSession) setSession(JSON.parse(rawSession) as JellyfinSession)
+      window.localStorage.removeItem("jf_session")
+      window.localStorage.removeItem("jf_blocked_ips")
       if (rawPrefs) setPreferences({ ...defaults, ...JSON.parse(rawPrefs) })
-      if (rawBlockedIps) setBlockedIps(JSON.parse(rawBlockedIps) as string[])
     } catch {}
-    fetch("/api/security/ip", { cache: "no-store" }).then((response) => response.json()).then((data: { ip?: string | null }) => { if (data.ip) { setCurrentIp(data.ip); setPublicIpVerified(true) } }).catch(() => undefined)
-    setReady(true)
+    fetch("/api/security/ip", { cache: "no-store" }).then((response) => response.json()).then((data: { ip?: string | null }) => { if (!cancelled && data.ip) { setCurrentIp(data.ip); setPublicIpVerified(true) } }).catch(() => undefined)
+    fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" })
+      .then((response) => response.ok ? response.json() as Promise<{ session?: JellyfinSession }> : null)
+      .then((data) => { if (!cancelled && data?.session) setSession(data.session) })
+      .catch(() => undefined)
+      .finally(() => { if (!cancelled) setReady(true) })
+    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {
@@ -90,42 +87,40 @@ export function JellyfinProvider({ children }: { children: React.ReactNode }) {
   }, [ready, session?.serverUrl])
 
   const login = useCallback(async (username: string, password: string) => {
-    const next = await authenticate(username, password)
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-    setSession(next)
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ username, password, deviceId: getDeviceId() }),
+    })
+    const result = await response.json() as { session?: JellyfinSession; error?: string }
+    if (!response.ok || !result.session) throw new Error(result.error ?? "Connexion impossible.")
+    setSession(result.session)
   }, [])
 
   const loginWithQuickConnect = useCallback(async (secret: string) => {
-    const next = await authenticateWithQuickConnect(secret)
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-    setSession(next)
+    const response = await fetch("/api/auth/quick-connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ secret, deviceId: getDeviceId() }),
+    })
+    const result = await response.json() as { session?: JellyfinSession; error?: string }
+    if (!response.ok || !result.session) throw new Error(result.error ?? "Activation impossible.")
+    setSession(result.session)
   }, [])
 
-  const logout = useCallback(() => {
-    window.localStorage.removeItem(STORAGE_KEY)
+  const logout = useCallback(async () => {
     setSession(null)
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
+    } catch {}
   }, [])
 
   const updatePreferences = useCallback((changes: Partial<Preferences>) => {
     setPreferences((current) => {
       const next = { ...current, ...changes }
       window.localStorage.setItem(PREFS_KEY, JSON.stringify(next))
-      return next
-    })
-  }, [])
-
-  const blockIp = useCallback((ip: string) => {
-    setBlockedIps((current) => {
-      const next = current.includes(ip) ? current : [...current, ip]
-      window.localStorage.setItem(BLOCKED_IPS_KEY, JSON.stringify(next))
-      return next
-    })
-  }, [])
-
-  const unblockIp = useCallback((ip: string) => {
-    setBlockedIps((current) => {
-      const next = current.filter((item) => item !== ip)
-      window.localStorage.setItem(BLOCKED_IPS_KEY, JSON.stringify(next))
       return next
     })
   }, [])
@@ -141,7 +136,7 @@ export function JellyfinProvider({ children }: { children: React.ReactNode }) {
     })
   }, [])
 
-  const value = useMemo(() => ({ session, ready, serverHealth, preferences, login, loginWithQuickConnect, logout, toggleFavorite, updatePreferences, currentIp, publicIpVerified, blockedIps, blockIp, unblockIp }), [session, ready, serverHealth, preferences, login, loginWithQuickConnect, logout, toggleFavorite, updatePreferences, currentIp, publicIpVerified, blockedIps, blockIp, unblockIp])
+  const value = useMemo(() => ({ session, ready, serverHealth, preferences, login, loginWithQuickConnect, logout, toggleFavorite, updatePreferences, currentIp, publicIpVerified }), [session, ready, serverHealth, preferences, login, loginWithQuickConnect, logout, toggleFavorite, updatePreferences, currentIp, publicIpVerified])
   return <JellyfinContext.Provider value={value}>{children}</JellyfinContext.Provider>
 }
 

@@ -11,7 +11,10 @@ export default function LoginPage() {
   const router = useRouter()
 
   useEffect(() => {
-    if (ready && session) router.replace("/")
+    if (!ready || !session) return
+    const requestedPath = new URLSearchParams(window.location.search).get("next")
+    const nextPath = requestedPath?.startsWith("/") && !requestedPath.startsWith("//") ? requestedPath : "/"
+    router.replace(nextPath)
   }, [ready, session, router])
 
   if (session) return null

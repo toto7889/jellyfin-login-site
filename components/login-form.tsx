@@ -44,7 +44,9 @@ export function LoginForm() {
       await login(username.trim(), password)
       window.localStorage.setItem("jf_last_account", username.trim())
       setNavigating(true)
-      router.push("/")
+      const requestedPath = new URLSearchParams(window.location.search).get("next")
+      const nextPath = requestedPath?.startsWith("/") && !requestedPath.startsWith("//") ? requestedPath : "/"
+      router.push(nextPath)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Connexion impossible. Vérifiez vos identifiants puis réessayez.")
     } finally {

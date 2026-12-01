@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { AlertTriangle, CircleAlert, LockKeyhole, RefreshCw, Wrench, type LucideIcon } from "lucide-react"
 import { SITE_STATUS_COPY, type SiteStatus, type SiteStatusMode } from "@/lib/site-status-types"
 
@@ -33,6 +34,7 @@ export function SiteStatusScreen({ status }: { status: SiteStatus }) {
           <span className="size-2 shrink-0 rounded-full bg-white/30" aria-hidden="true" />
           <span>Le statut sera actualisé automatiquement dès que le site sera de nouveau disponible.</span>
         </div>
+        <Link href="/admin" className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 px-5 text-sm font-medium text-white/75 transition hover:border-white/30 hover:bg-white/[.06] hover:text-white">Accès administrateur</Link>
       </section>
     </main>
   )

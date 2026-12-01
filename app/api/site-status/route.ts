@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
-import { isJellyfinAdministrator, SERVER_URL, type JellyfinSession } from "@/lib/jellyfin"
+import { isJellyfinAdministrator } from "@/lib/jellyfin"
+import { getCurrentJellyfinServerSession, isSameOriginRequest } from "@/lib/jellyfin-session"
 import { getSiteStatus, saveSiteStatus } from "@/lib/site-status"
 import { isSiteStatusMode } from "@/lib/site-status-types"
 
@@ -8,49 +9,23 @@ export const runtime = "nodejs"
 
 const noStore = { "Cache-Control": "no-store, max-age=0" }
 
-function parseSession(value: unknown): JellyfinSession | null {
-  if (typeof value !== "object" || value === null) return null
-  const candidate = value as Partial<JellyfinSession>
-  if (
-    candidate.serverUrl !== SERVER_URL
-    || typeof candidate.accessToken !== "string"
-    || candidate.accessToken.length < 8
-    || candidate.accessToken.length > 2048
-    || /["\\\r\n]/.test(candidate.accessToken)
-    || typeof candidate.userId !== "string"
-    || candidate.userId.length < 1
-    || candidate.userId.length > 128
-    || typeof candidate.userName !== "string"
-    || candidate.userName.length > 128
-    || typeof candidate.deviceId !== "string"
-    || candidate.deviceId.length < 1
-    || candidate.deviceId.length > 128
-    || /["\\\r\n]/.test(candidate.deviceId)
-  ) return null
-
-  return {
-    serverUrl: SERVER_URL,
-    accessToken: candidate.accessToken,
-    userId: candidate.userId,
-    userName: candidate.userName,
-    deviceId: candidate.deviceId,
-  }
-}
-
 export async function GET() {
   const status = await getSiteStatus()
   return NextResponse.json(status, { headers: noStore })
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origine non autorisée." }, { status: 403, headers: noStore })
+  }
   const body = await request.json().catch(() => null) as Record<string, unknown> | null
   if (!body || !isSiteStatusMode(body.mode)) {
     return NextResponse.json({ error: "Paramètres invalides." }, { status: 400, headers: noStore })
   }
 
-  const session = parseSession(body.session)
+  const session = await getCurrentJellyfinServerSession()
   if (!session) {
-    return NextResponse.json({ error: "Session Jellyfin invalide." }, { status: 400, headers: noStore })
+    return NextResponse.json({ error: "Session absente ou expirée." }, { status: 401, headers: noStore })
   }
 
   if (!await isJellyfinAdministrator(session)) {

@@ -9,7 +9,8 @@ import { SITE_STATUS_API_PATH } from "@/components/site-status-boundary"
 import { isJellyfinAdministrator } from "@/lib/jellyfin"
 import { SITE_STATUS_COPY, type SiteStatus, type SiteStatusMode } from "@/lib/site-status-types"
 
-const statusOptions: Array<{ mode: Exclude<SiteStatusMode, "online">; label: string; detail: string; href: string; icon: typeof Wrench }> = [
+const statusOptions: Array<{ mode: SiteStatusMode; label: string; detail: string; href: string; icon: typeof Wrench }> = [
+  { mode: "online", label: "En ligne", detail: "Rétablir l’accès normal au site.", href: "/", icon: CircleCheck },
   { mode: "not_found", label: "Page 404", detail: "Afficher une page introuvable sur tout le site.", href: "/404", icon: CircleAlert },
   { mode: "maintenance", label: "Maintenance", detail: "Informer les visiteurs d’une intervention en cours.", href: "/maintenance", icon: Wrench },
   { mode: "updating", label: "Mise à jour", detail: "Afficher une page pendant le déploiement d’une mise à jour.", href: "/mise-a-jour", icon: RefreshCw },
@@ -72,7 +73,7 @@ export function SiteStatusAdminPanel() {
       const response = await fetch(SITE_STATUS_API_PATH, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session, mode, title, message }),
+        body: JSON.stringify({ mode, title, message }),
       })
       const result = await response.json() as SiteStatus | { error?: string }
       if (!response.ok) throw new Error("error" in result ? result.error : "Enregistrement impossible.")

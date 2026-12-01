@@ -30,8 +30,9 @@ export function SiteStatusBoundary({ initialStatus, children }: { initialStatus:
   })
   const isAdmin = pathname === "/admin" || pathname?.startsWith("/admin/")
   const isStatusPreview = pathname ? statusPreviewPaths.has(pathname) : false
+  const isLoginOrError = pathname === "/login" || pathname?.startsWith("/errors/")
 
-  if (!isAdmin && !isStatusPreview && data && data.mode !== "online") {
+  if (!isAdmin && !isStatusPreview && !isLoginOrError && data && data.mode !== "online") {
     return <SiteStatusScreen status={data} />
   }
 

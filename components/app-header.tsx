@@ -44,7 +44,7 @@ function AppHeaderContent() {
   }
   function doLogout() {
     setLoggingOut(true)
-    window.setTimeout(() => { logout(); router.push("/login") }, 700)
+    window.setTimeout(() => { void logout().finally(() => router.push("/login")) }, 700)
   }
 
   return (

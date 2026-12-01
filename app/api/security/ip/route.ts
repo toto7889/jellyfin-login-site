@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { getTrustedClientIp } from "@/lib/jellyfin-session"
 
 export const dynamic = "force-dynamic"
 
@@ -11,8 +12,7 @@ function isPublicIp(value: string) {
 }
 
 export function GET(request: Request) {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-  const realIp = request.headers.get("x-real-ip")?.trim()
-  const candidate = forwarded || realIp || ""
-  return NextResponse.json({ ip: isPublicIp(candidate) ? candidate : null, source: candidate ? "proxy" : "unavailable" }, { headers: { "Cache-Control": "no-store" } })
+  const candidate = getTrustedClientIp(request.headers) ?? ""
+  const publicIp = isPublicIp(candidate.toLowerCase()) ? candidate : null
+  return NextResponse.json({ ip: publicIp, source: candidate ? "proxy" : "unavailable" }, { headers: { "Cache-Control": "no-store" } })
 }

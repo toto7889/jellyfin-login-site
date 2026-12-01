@@ -13,7 +13,7 @@ import { useJellyfin } from "@/components/jellyfin-provider"
 type Props = { session: JellyfinSession; itemId: string; title: string; subtitle?: string; language?: string; backdropUrl?: string | null; startPositionTicks?: number; durationTicks?: number; isLive?: boolean; isSeriesEpisode?: boolean; previewMode?: boolean; previewDurationSeconds?: number; isOpen?: boolean; onClose: () => void }
 
 export function VideoPlayer({ session, itemId, title, subtitle, language, backdropUrl, startPositionTicks, durationTicks, isLive = false, isSeriesEpisode = false, previewMode = false, previewDurationSeconds, isOpen = true, onClose }: Props) {
-  const { preferences, currentIp, blockIp, serverHealth } = useJellyfin()
+  const { preferences, serverHealth } = useJellyfin()
   const { mutate } = useSWRConfig()
   const router = useRouter()
   const idleLimit = 120
@@ -225,14 +225,13 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
       if (video.paused && !batteryGate.current.blocked && !document.hidden) setIdleSeconds((value) => {
         const next = value + 1
         if (next >= idleLimit) {
-          blockIp(currentIp)
           window.location.assign(`/?status=encours&reason=${encodeURIComponent("Aucune lecture active pendant 120 secondes")}`)
         }
         return next
       })
     }, 1000)
     return () => window.clearInterval(idleTimer)
-  }, [blockIp, currentIp])
+  }, [])
 
   useEffect(() => {
     const batteryApi = navigator as Navigator & { getBattery?: () => Promise<BatteryStatus> }

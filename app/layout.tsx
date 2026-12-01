@@ -1,8 +1,9 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
-import { headers } from 'next/headers'
-import { notFound } from 'next/navigation'
+import { cookies, headers } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
+import { AUTH_COOKIE_NAME, getJellyfinServerSession, getTrustedClientIp, isClientTemporarilyBlocked, recordFailedAccess } from '@/lib/jellyfin-session'
 import { SiteStatusBoundary } from '@/components/site-status-boundary'
 import { JellyfinProvider } from '@/components/jellyfin-provider'
 import { OfflineSupport } from '@/components/offline-support'
@@ -36,8 +37,22 @@ export default async function RootLayout({
   const pathname = requestHeaders.get('x-jflx-pathname') ?? '/'
   const statusPreviewPaths = ['/404', '/maintenance', '/mise-a-jour', '/site-ferme', '/fermeture-definitive']
   const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
+  const isPublicRoute = pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+  const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification']
+  const isProtectedRoute = pathname === '/' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
-  if (siteStatus.mode === 'not_found' && !isAdminPath && !statusPreviewPaths.includes(pathname)) notFound()
+  if (isProtectedRoute && (siteStatus.mode === 'online' || isAdminPath)) {
+    const cookieStore = await cookies()
+    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value
+    const session = await getJellyfinServerSession(token)
+    if (!session) {
+      const clientIp = getTrustedClientIp(requestHeaders)
+      if (await isClientTemporarilyBlocked(clientIp) || await recordFailedAccess(clientIp)) redirect('/errors/429')
+      redirect(`/login?next=${encodeURIComponent(pathname)}`)
+    }
+  }
+
+  if (siteStatus.mode === 'not_found' && !isAdminPath && !isPublicRoute) notFound()
 
   return (
     <html
