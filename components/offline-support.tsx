@@ -19,7 +19,7 @@ export function OfflineSupport() {
       connection?: { effectiveType?: string; downlink?: number; addEventListener?: (type: string, listener: () => void) => void; removeEventListener?: (type: string, listener: () => void) => void }
     }).connection
     const isSlow = connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g" || (connection?.downlink !== undefined && connection.downlink < 0.5)
-    setState(isSlow ? "slow" : null)
+    if (isSlow) setState("slow")
   }, [])
 
   useEffect(() => {
@@ -41,7 +41,9 @@ export function OfflineSupport() {
     try {
       const response = await fetch(`/api/site-status?retry=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(6000) })
       if (!response.ok) throw new Error("Network request failed")
-      updateConnection()
+      const connection = (navigator as Navigator & { connection?: { effectiveType?: string; downlink?: number } }).connection
+      const stillSlow = connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g" || (connection?.downlink !== undefined && connection.downlink < 0.5)
+      setState(stillSlow ? "slow" : null)
     } catch {
       setState(navigator.onLine ? "slow" : "offline")
     } finally {
@@ -58,9 +60,9 @@ export function OfflineSupport() {
     <section role="alert" aria-live="assertive" className="connection-alert" data-state={state}>
       <span className="connection-alert__icon" aria-hidden="true"><TitleIcon className="size-5" /></span>
       <div className="connection-alert__content">
-        <p className="connection-alert__eyebrow">{offline ? "Connexion interrompue" : "Réseau instable détecté"}</p>
-        <h2>{offline ? "Vous êtes hors ligne" : "Le chargement peut être ralenti"}</h2>
-        <p>{offline ? "Vérifiez votre connexion Internet pour retrouver votre médiathèque." : "Votre connexion semble faible. Certains contenus Jellyfin peuvent mettre plus de temps à apparaître."}</p>
+        <p className="connection-alert__eyebrow">{offline ? "Connexion interrompue" : "Connexion ralentie pendant la navigation"}</p>
+        <h2>{offline ? "Vous êtes hors ligne" : "Réseau instable détecté"}</h2>
+        <p>{offline ? "Vérifiez votre connexion Internet pour retrouver votre médiathèque." : "Même si le site est déjà chargé, votre connexion vient de ralentir. Certains contenus Jellyfin peuvent mettre plus de temps à apparaître. Réessayez pour vérifier le réseau."}</p>
         <button type="button" className="connection-alert__retry" onClick={retry} disabled={checking}>
           {checking ? <LoaderCircle className="size-4 animate-spin" /> : offline ? <RotateCw className="size-4" /> : <Wifi className="size-4" />}
           {checking ? "Vérification…" : "Réessayer"}
