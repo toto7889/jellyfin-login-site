@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Activity, Check, ChevronLeft, FastForward, Fingerprint, LayoutGrid, LogOut, MonitorPlay, Palette, Pause, Play, RotateCcw, Server, Settings2, ShieldCheck, SlidersHorizontal, Smartphone, StopCircle, Tv2 } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { Button } from "@/components/ui/button"
+import { SiteStatusAdminPanel } from "@/components/site-status-admin"
 
 export function AdminView() {
   const { session, preferences, updatePreferences, logout } = useJellyfin()
@@ -15,12 +16,14 @@ export function AdminView() {
   const reset = () => updatePreferences({ compact: false, accent: "red", autoplay: true, reduceMotion: false })
 
   return (
-    <main className="min-h-dvh bg-[#080808] text-white">
+    <main className="admin-page-enter min-h-dvh bg-[#080808] text-white">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 lg:py-10">
         <div className="mb-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4"><Link href="/" className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[.04] transition hover:bg-white/10" aria-label="Retour"><ChevronLeft className="size-5" /></Link><div><p className="text-xs font-bold uppercase tracking-[.28em] text-[#e50914]">JFLX control center</p><h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">Administration</h1></div></div>
           <div className="flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200"><ShieldCheck className="size-4" /> Session sécurisée</div>
         </div>
+
+        <div className="mb-6"><SiteStatusAdminPanel /></div>
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {[{ label: "Utilisateur actif", value: session.userName, icon: Server }, { label: "Serveur Jellyfin", value: "Connecté", icon: ShieldCheck }, { label: "Préférences", value: `${preferences.favorites.length} favoris`, icon: LayoutGrid }, { label: "Expérience", value: preferences.compact ? "Compacte" : "Confortable", icon: MonitorPlay }].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-2xl border border-white/10 bg-white/[.045] p-5 transition hover:-translate-y-0.5 hover:bg-white/[.07]"><Icon className="size-5 text-[#e50914]" /><p className="mt-5 text-xs text-white/45">{label}</p><p className="mt-1 font-semibold">{value}</p></div>)}

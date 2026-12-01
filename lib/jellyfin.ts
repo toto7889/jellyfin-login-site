@@ -291,6 +291,19 @@ export async function authenticate(
   }
 }
 
+export async function isJellyfinAdministrator(session: JellyfinSession): Promise<boolean> {
+  try {
+    const user = await apiFetch<{ Policy?: { IsAdministrator?: boolean } }>(
+      session,
+      `/Users/${encodeURIComponent(session.userId)}`,
+      { cache: "no-store" },
+    )
+    return user.Policy?.IsAdministrator === true
+  } catch {
+    return false
+  }
+}
+
 export async function getViews(session: JellyfinSession): Promise<BaseItem[]> {
   const data = await apiFetch<ItemsResponse>(
     session,
