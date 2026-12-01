@@ -1,24 +1,72 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { WifiOff } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import { AlertTriangle, LoaderCircle, RotateCw, Wifi, WifiOff } from "lucide-react"
+
+type ConnectionState = "offline" | "slow" | null
 
 export function OfflineSupport() {
-  const [offline, setOffline] = useState(false)
+  const [state, setState] = useState<ConnectionState>(null)
+  const [checking, setChecking] = useState(false)
 
-  useEffect(() => {
-    const update = () => setOffline(!navigator.onLine)
-    update()
-    window.addEventListener("online", update)
-    window.addEventListener("offline", update)
-    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined)
-    return () => {
-      window.removeEventListener("online", update)
-      window.removeEventListener("offline", update)
+  const updateConnection = useCallback(() => {
+    if (!navigator.onLine) {
+      setState("offline")
+      return
     }
+
+    const connection = (navigator as Navigator & {
+      connection?: { effectiveType?: string; downlink?: number; addEventListener?: (type: string, listener: () => void) => void; removeEventListener?: (type: string, listener: () => void) => void }
+    }).connection
+    const isSlow = connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g" || (connection?.downlink !== undefined && connection.downlink < 0.5)
+    setState(isSlow ? "slow" : null)
   }, [])
 
-  if (!offline) return null
+  useEffect(() => {
+    updateConnection()
+    const connection = (navigator as Navigator & { connection?: { addEventListener?: (type: string, listener: () => void) => void; removeEventListener?: (type: string, listener: () => void) => void } }).connection
+    window.addEventListener("online", updateConnection)
+    window.addEventListener("offline", updateConnection)
+    connection?.addEventListener?.("change", updateConnection)
+    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => undefined)
+    return () => {
+      window.removeEventListener("online", updateConnection)
+      window.removeEventListener("offline", updateConnection)
+      connection?.removeEventListener?.("change", updateConnection)
+    }
+  }, [updateConnection])
 
-  return <div role="alert" className="fixed inset-x-3 bottom-20 z-[100] mx-auto flex max-w-xl items-start gap-3 rounded-2xl border border-white/15 bg-[#10131b]/95 p-4 text-white shadow-2xl backdrop-blur-xl sm:bottom-5"><WifiOff className="mt-0.5 size-5 shrink-0 text-primary" /><div><p className="font-semibold">Contenu indisponible hors ligne</p><p className="mt-1 text-sm text-white/65">La connexion à votre serveur Jellyfin est nécessaire pour charger les films et la TV. Rétablissez votre connexion puis réessayez.</p></div></div>
+  const retry = useCallback(async () => {
+    setChecking(true)
+    try {
+      const response = await fetch(`/api/site-status?retry=${Date.now()}`, { cache: "no-store", signal: AbortSignal.timeout(6000) })
+      if (!response.ok) throw new Error("Network request failed")
+      updateConnection()
+    } catch {
+      setState(navigator.onLine ? "slow" : "offline")
+    } finally {
+      setChecking(false)
+    }
+  }, [updateConnection])
+
+  if (!state) return null
+
+  const offline = state === "offline"
+  const TitleIcon = offline ? WifiOff : AlertTriangle
+
+  return (
+    <section role="alert" aria-live="assertive" className="connection-alert" data-state={state}>
+      <span className="connection-alert__icon" aria-hidden="true"><TitleIcon className="size-5" /></span>
+      <div className="connection-alert__content">
+        <p className="connection-alert__eyebrow">{offline ? "Connexion interrompue" : "Réseau instable détecté"}</p>
+        <h2>{offline ? "Vous êtes hors ligne" : "Le chargement peut être ralenti"}</h2>
+        <p>{offline ? "Vérifiez votre connexion Internet pour retrouver votre médiathèque." : "Votre connexion semble faible. Certains contenus Jellyfin peuvent mettre plus de temps à apparaître."}</p>
+        <button type="button" className="connection-alert__retry" onClick={retry} disabled={checking}>
+          {checking ? <LoaderCircle className="size-4 animate-spin" /> : offline ? <RotateCw className="size-4" /> : <Wifi className="size-4" />}
+          {checking ? "Vérification…" : "Réessayer"}
+        </button>
+      </div>
+      <span className="connection-alert__pulse" aria-hidden="true" />
+    </section>
+  )
 }
