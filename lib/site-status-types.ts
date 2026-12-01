@@ -41,8 +41,8 @@ export const SITE_STATUS_COPY: Record<SiteStatusMode, { title: string; message: 
     message: "Le site reçoit une mise à jour. Il sera de nouveau disponible dès que l’opération sera terminée.",
   },
   closed: {
-    title: "Site temporairement fermé",
-    message: "L’accès au site est suspendu pour le moment. Merci de réessayer plus tard.",
+    title: "Site fermé par l’administrateur",
+    message: "L’administrateur a temporairement fermé l’accès au site. Merci de réessayer plus tard.",
   },
   permanently_closed: {
     title: "Site définitivement fermé",

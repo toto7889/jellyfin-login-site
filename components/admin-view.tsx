@@ -16,7 +16,7 @@ export function AdminView() {
   const reset = () => updatePreferences({ compact: false, accent: "red", autoplay: true, reduceMotion: false })
 
   return (
-    <main className="min-h-dvh bg-[#080808] text-white">
+    <main className="admin-page-enter min-h-dvh bg-[#080808] text-white">
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-8 lg:py-10">
         <div className="mb-10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4"><Link href="/" className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[.04] transition hover:bg-white/10" aria-label="Retour"><ChevronLeft className="size-5" /></Link><div><p className="text-xs font-bold uppercase tracking-[.28em] text-[#e50914]">JFLX control center</p><h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">Administration</h1></div></div>
