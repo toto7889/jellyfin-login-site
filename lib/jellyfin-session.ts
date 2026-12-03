@@ -129,16 +129,15 @@ export async function deleteJellyfinServerSession(token: string | undefined) {
 
 export function isSameOriginRequest(request: Request) {
   const origin = request.headers.get("origin")
-  if (!origin) return false
-
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim()
-  const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim()
-  const expectedOrigin = forwardedHost && forwardedProtocol
-    ? `${forwardedProtocol}://${forwardedHost}`
-    : new URL(request.url).origin
+  if (!origin) return true
 
   try {
-    return new URL(origin).origin === expectedOrigin
+    const originHost = new URL(origin).host.toLowerCase()
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim().toLowerCase()
+    const requestHost = request.headers.get("host")?.trim().toLowerCase()
+    const urlHost = new URL(request.url).host.toLowerCase()
+    const trustedHosts = new Set([forwardedHost, requestHost, urlHost].filter(Boolean))
+    return trustedHosts.has(originHost)
   } catch {
     return false
   }

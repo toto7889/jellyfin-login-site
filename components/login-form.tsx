@@ -2,12 +2,11 @@
 
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
-import { ArrowRight, Check, Clapperboard, Eye, EyeOff, Film, Loader2, LockKeyhole, Play, ShieldCheck, Sparkles, Wifi, WifiOff } from "lucide-react"
+import { ArrowRight, Check, Eye, EyeOff, Film, Loader2, LockKeyhole, Play, ShieldCheck, Sparkles, Wifi, WifiOff } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { SERVER_URL } from "@/lib/jellyfin"
 
 export function LoginForm() {
   const { login, serverHealth } = useJellyfin()
@@ -68,11 +67,10 @@ export function LoginForm() {
               <p className="login-eyebrow"><Sparkles className="size-3.5" /> Votre cinéma, à la maison</p>
               <h1 id="login-editorial-title" className="mt-5 max-w-[650px] text-6xl font-black leading-[.98] tracking-[-.065em] xl:text-7xl">La suite de votre histoire commence ici.</h1>
               <p className="mt-6 max-w-lg text-lg leading-8 text-white/55">Retrouvez vos films, vos séries et vos chaînes préférées dans un seul espace, pensé autour de votre bibliothèque.</p>
-              <div className="login-cinema-strip mt-12" aria-label="Votre bibliothèque de divertissement">
-                <div className="login-cinema-strip__poster login-cinema-strip__poster--one"><span className="login-poster-label">COLLECTION</span><Film className="size-7" /><strong>CINÉMA</strong><span>À redécouvrir</span></div>
-                <div className="login-cinema-strip__poster login-cinema-strip__poster--two"><span className="login-poster-label">À LA UNE</span><Clapperboard className="size-7" /><strong>SÉRIES</strong><span>À votre rythme</span></div>
-                <div className="login-cinema-strip__poster login-cinema-strip__poster--three"><span className="login-poster-label">EN DIRECT</span><Play className="size-7 fill-current" /><strong>VOTRE TV</strong><span>À portée de main</span></div>
-                <div className="login-cinema-strip__caption"><span className="size-1.5 rounded-full bg-[#00a4dc]" /> Une bibliothèque. Toutes vos envies.</div>
+              <div className="mt-10 flex flex-wrap gap-x-8 gap-y-4 border-t border-white/10 pt-6 text-sm text-white/65">
+                <span className="inline-flex items-center gap-2"><Film className="size-4 text-primary" /> Films et séries</span>
+                <span className="inline-flex items-center gap-2"><Wifi className="size-4 text-primary" /> Accès à votre bibliothèque</span>
+                <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Connexion sécurisée</span>
               </div>
             </div>
           </section>
@@ -96,7 +94,7 @@ export function LoginForm() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold text-white/80">{serverHealth?.online ? "Bibliothèque disponible" : serverHealth ? "Serveur momentanément indisponible" : "Connexion à la bibliothèque…"}</span>
-                  <span className="mt-0.5 block truncate text-[11px] text-white/40">{serverHealth?.online ? `Jellyfin · ${serverHealth.latencyMs ?? "—"} ms` : SERVER_URL.replace(/^https?:\/\//, "")}</span>
+                  <span className="mt-0.5 block truncate text-[11px] text-white/40">{serverHealth?.online ? `Jellyfin · ${serverHealth.latencyMs ?? "—"} ms` : "Connexion sécurisée à votre serveur Jellyfin"}</span>
                 </span>
                 <span className={`login-server-status__dot ${serverHealth?.online ? "is-online" : ""}`} />
               </div>

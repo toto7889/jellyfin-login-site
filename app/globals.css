@@ -32,30 +32,29 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
-/* Jellyfin-inspired dark theme: deep near-black backgrounds with the
-   signature blue (#00a4dc) primary and purple (#aa5cc3) accent. */
+/* Jellyfin interface: slate surfaces, clear neutral text, cyan-blue actions. */
 :root {
   color-scheme: dark;
-  --background: oklch(0.16 0.02 275);
-  --foreground: oklch(0.97 0.005 270);
-  --card: oklch(0.21 0.025 275);
-  --card-foreground: oklch(0.97 0.005 270);
-  --popover: oklch(0.2 0.025 275);
-  --popover-foreground: oklch(0.97 0.005 270);
-  --primary: oklch(0.68 0.14 232);
-  --primary-foreground: oklch(0.16 0.02 275);
-  --secondary: oklch(0.27 0.03 275);
-  --secondary-foreground: oklch(0.97 0.005 270);
-  --muted: oklch(0.27 0.03 275);
-  --muted-foreground: oklch(0.7 0.02 275);
-  --accent: oklch(0.62 0.16 330);
-  --accent-foreground: oklch(0.97 0.005 270);
-  --netflix-red: #e50914;
-  --netflix-red-hover: #f6121d;
-  --destructive: oklch(0.62 0.22 25);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.68 0.14 232);
+  --background: oklch(0.16 0.025 255);
+  --foreground: oklch(0.97 0.008 245);
+  --card: oklch(0.21 0.03 255);
+  --card-foreground: oklch(0.97 0.008 245);
+  --popover: oklch(0.2 0.03 255);
+  --popover-foreground: oklch(0.97 0.008 245);
+  --primary: oklch(0.72 0.13 225);
+  --primary-foreground: oklch(0.17 0.025 255);
+  --secondary: oklch(0.27 0.03 255);
+  --secondary-foreground: oklch(0.97 0.008 245);
+  --muted: oklch(0.27 0.03 255);
+  --muted-foreground: oklch(0.72 0.025 250);
+  --accent: oklch(0.72 0.13 225);
+  --accent-foreground: oklch(0.17 0.025 255);
+  --netflix-red: oklch(0.72 0.13 225);
+  --netflix-red-hover: oklch(0.78 0.12 225);
+  --destructive: oklch(0.65 0.2 25);
+  --border: oklch(1 0.008 245 / 12%);
+  --input: oklch(1 0.008 245 / 15%);
+  --ring: oklch(0.72 0.13 225);
   --radius: 0.625rem;
 }
 
@@ -171,18 +170,18 @@
 header nav[aria-label="Navigation principale"] > a:nth-child(n+7) { display: none; }
 
 @keyframes login-progress { from { transform: translateX(-130%); } to { transform: translateX(260%); } }
-.login-stage { isolation: isolate; background: radial-gradient(ellipse at 18% 18%, rgb(16 49 72 / .4), transparent 42%), #070a10; }
-.login-stage::before { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(90deg, rgb(4 8 14 / .3), rgb(4 8 14 / .66) 45%, rgb(4 8 14 / .9)), radial-gradient(ellipse at 22% 52%, rgb(0 164 220 / .12), transparent 38%); }
-.login-stage::after { position: absolute; z-index: -1; inset: 0; content: ""; pointer-events: none; background-image: linear-gradient(rgb(255 255 255 / .025) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .025) 1px, transparent 1px); background-size: 56px 56px; mask-image: linear-gradient(to bottom, black, transparent 85%); }
-.login-panel { border: 1px solid rgb(255 255 255 / .12); background: linear-gradient(145deg, rgb(17 22 31 / .94), rgb(8 11 17 / .96)); box-shadow: 0 28px 90px rgb(0 0 0 / .42), inset 0 1px rgb(255 255 255 / .06); }
+.login-stage { isolation: isolate; background: radial-gradient(ellipse at 14% 48%, oklch(0.4 0.1 225 / 18%), transparent 40%), var(--background); }
+.login-stage::before { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(90deg, oklch(0.16 0.025 255 / 8%), oklch(0.16 0.025 255 / 45%) 48%, oklch(0.16 0.025 255 / 76%)); }
+.login-stage::after { position: absolute; z-index: -1; inset: 0; content: ""; pointer-events: none; background-image: linear-gradient(oklch(1 0 0 / 2%) 1px, transparent 1px), linear-gradient(90deg, oklch(1 0 0 / 2%) 1px, transparent 1px); background-size: 64px 64px; mask-image: linear-gradient(to bottom, black, transparent 85%); }
+.login-panel { border: 1px solid var(--border); background: var(--card); box-shadow: 0 28px 90px oklch(0.08 0.02 255 / 45%); }
 .login-panel h2 { letter-spacing: -.045em; }
 .login-panel input:not([type="checkbox"]) { border-color: rgb(255 255 255 / .12); background-color: rgb(255 255 255 / .055); border-radius: .7rem; }
 .login-panel input:not([type="checkbox"]):focus { border-color: rgb(0 164 220 / .72); background-color: rgb(255 255 255 / .09); box-shadow: 0 0 0 3px rgb(0 164 220 / .16); }
-.login-panel button[type="submit"] { border-radius: .75rem; background: linear-gradient(100deg, #087db4, #00a4dc); box-shadow: 0 8px 25px rgb(0 164 220 / .18); }
-.login-panel button[type="submit"]:hover:not(:disabled) { box-shadow: 0 12px 32px rgb(0 164 220 / .3); }
-.login-panel .last-account-card { border-color: rgb(255 255 255 / .12); background: rgb(255 255 255 / .045); }
-.login-panel .last-account-card > span:first-child { background: linear-gradient(145deg, #08a9df, #0876b5); }
-@media (max-width: 1023px) { .login-stage::before { background: radial-gradient(ellipse at 50% 30%, rgb(0 164 220 / .13), transparent 55%), rgb(4 8 14 / .62); } }
+.login-panel button[type="submit"] { border-radius: .75rem; color: var(--primary-foreground); background: var(--primary); box-shadow: 0 8px 25px oklch(0.72 0.13 225 / 20%); }
+.login-panel button[type="submit"]:hover:not(:disabled) { box-shadow: 0 12px 32px oklch(0.72 0.13 225 / 30%); }
+.login-panel .last-account-card { border-color: var(--border); background: oklch(1 0 0 / 4%); }
+.login-panel .last-account-card > span:first-child { background: var(--primary); }
+@media (max-width: 1023px) { .login-stage::before { background: radial-gradient(ellipse at 50% 30%, oklch(0.4 0.1 225 / 14%), transparent 55%), oklch(0.16 0.025 255 / 65%); } }
 @media (prefers-reduced-motion: reduce) { .login-panel *, .login-panel *::before, .login-panel *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 .connection-alert { position: fixed; z-index: 110; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; width: min(27rem, calc(100vw - 2rem)); align-items: flex-start; gap: .9rem; overflow: hidden; border: 1px solid rgb(255 255 255 / .14); border-radius: 1.25rem; background: linear-gradient(145deg, rgb(19 25 37 / .97), rgb(8 12 20 / .98)); padding: 1.1rem; color: white; box-shadow: 0 22px 70px rgb(0 0 0 / .5), inset 0 1px rgb(255 255 255 / .08); backdrop-filter: blur(18px); animation: connection-alert-in .45s cubic-bezier(.22,1,.36,1) both; }
 .connection-alert::before { position: absolute; inset: 0 0 auto; height: 2px; content: ""; background: linear-gradient(90deg, #ffb547, #ff6b6b); transform-origin: left; animation: connection-alert-line 1.2s ease-out both; }
@@ -257,7 +256,7 @@ header nav[aria-label="Navigation principale"] > a:nth-child(n+7) { display: non
 
 @keyframes login-reveal { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes poster-rise { from { opacity: 0; transform: translateY(18px) rotate(var(--poster-tilt)); } to { opacity: 1; transform: translateY(0) rotate(var(--poster-tilt)); } }
-.login-stage__ambient { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 16% 42%, rgb(0 164 220 / .16), transparent 42%), radial-gradient(ellipse at 80% 18%, rgb(229 9 20 / .1), transparent 42%); }
+.login-stage__ambient { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 16% 42%, oklch(0.4 0.1 225 / 16%), transparent 42%); }
 .login-editorial { animation: login-reveal .8s cubic-bezier(.22,1,.36,1) both; }
 .login-form-column { animation: login-reveal .72s .08s cubic-bezier(.22,1,.36,1) both; }
 .login-brand { color: white; text-decoration: none; }
