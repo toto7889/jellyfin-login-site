@@ -64,13 +64,13 @@ export function LoginForm() {
               <span className="text-[23px] font-black tracking-[-.07em]">JFLX<span className="ml-2 text-[10px] font-semibold tracking-[.28em] text-white/40">JELLYFIN</span></span>
             </a>
             <div className="login-editorial__content">
-              <p className="login-eyebrow"><Sparkles className="size-3.5" /> Votre cinéma, à la maison</p>
-              <h1 id="login-editorial-title" className="mt-5 max-w-[650px] text-6xl font-black leading-[.98] tracking-[-.065em] xl:text-7xl">La suite de votre histoire commence ici.</h1>
-              <p className="mt-6 max-w-lg text-lg leading-8 text-white/55">Retrouvez vos films, vos séries et vos chaînes préférées dans un seul espace, pensé autour de votre bibliothèque.</p>
-              <div className="mt-10 flex flex-wrap gap-x-8 gap-y-4 border-t border-white/10 pt-6 text-sm text-white/65">
+              <p className="login-eyebrow"><Sparkles className="size-3.5" /> Votre espace Jellyfin</p>
+              <h1 id="login-editorial-title" className="mt-5 max-w-[650px] text-6xl font-black leading-[.98] tracking-[-.065em] xl:text-7xl">Votre bibliothèque. Votre moment.</h1>
+              <p className="mt-6 max-w-lg text-lg leading-8 text-white/55">Films, séries et chaînes : retrouvez tout votre univers multimédia dans un espace privé, prêt à reprendre là où vous l&apos;avez laissé.</p>
+              <div className="login-editorial__features mt-10 flex flex-wrap gap-x-8 gap-y-4 border-t border-white/10 pt-6 text-sm text-white/65">
                 <span className="inline-flex items-center gap-2"><Film className="size-4 text-primary" /> Films et séries</span>
-                <span className="inline-flex items-center gap-2"><Wifi className="size-4 text-primary" /> Accès à votre bibliothèque</span>
-                <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Connexion sécurisée</span>
+                <span className="inline-flex items-center gap-2"><Wifi className="size-4 text-primary" /> Votre bibliothèque</span>
+                <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Accès privé</span>
               </div>
             </div>
           </section>
