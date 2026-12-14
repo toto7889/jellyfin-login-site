@@ -7,9 +7,11 @@ import { useJellyfin } from "@/components/jellyfin-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useLocale } from "@/components/locale-provider"
 
 export function LoginForm() {
   const { login, serverHealth } = useJellyfin()
+  const { t } = useLocale()
   const router = useRouter()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
@@ -64,13 +66,13 @@ export function LoginForm() {
               <span className="text-[23px] font-black tracking-[-.07em]">JFLX<span className="ml-2 text-[10px] font-semibold tracking-[.28em] text-white/40">JELLYFIN</span></span>
             </a>
             <div className="login-editorial__content">
-              <p className="login-eyebrow"><Sparkles className="size-3.5" /> Votre espace Jellyfin</p>
-              <h1 id="login-editorial-title" className="mt-5 max-w-[650px] text-6xl font-black leading-[.98] tracking-[-.065em] xl:text-7xl">Votre bibliothèque. Votre moment.</h1>
-              <p className="mt-6 max-w-lg text-lg leading-8 text-white/55">Films, séries et chaînes : retrouvez tout votre univers multimédia dans un espace privé, prêt à reprendre là où vous l&apos;avez laissé.</p>
+              <p className="login-eyebrow"><Sparkles className="size-3.5" /> {t("loginEyebrow")}</p>
+              <h1 id="login-editorial-title" className="mt-5 max-w-[650px] text-6xl font-black leading-[.98] tracking-[-.065em] xl:text-7xl">{t("loginHero")}</h1>
+              <p className="mt-6 max-w-lg text-lg leading-8 text-white/55">{t("loginDescription")}</p>
               <div className="login-editorial__features mt-10 flex flex-wrap gap-x-8 gap-y-4 border-t border-white/10 pt-6 text-sm text-white/65">
-                <span className="inline-flex items-center gap-2"><Film className="size-4 text-primary" /> Films et séries</span>
-                <span className="inline-flex items-center gap-2"><Wifi className="size-4 text-primary" /> Votre bibliothèque</span>
-                <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Accès privé</span>
+                <span className="inline-flex items-center gap-2"><Film className="size-4 text-primary" /> {t("loginFeatureMovies")}</span>
+                <span className="inline-flex items-center gap-2"><Wifi className="size-4 text-primary" /> {t("loginFeatureLibrary")}</span>
+                <span className="inline-flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> {t("loginFeaturePrivate")}</span>
               </div>
             </div>
           </section>
@@ -83,9 +85,9 @@ export function LoginForm() {
             <form onSubmit={onSubmit} className="login-panel">
               <div className="login-panel__header">
                 <div className="login-panel__icon"><LockKeyhole className="size-5" /></div>
-                <p className="login-eyebrow mt-5">Votre espace personnel</p>
-                <h2 id="login-heading" className="mt-2 text-[32px] font-bold tracking-[-.05em]">Bon retour.</h2>
-                <p className="mt-2 text-sm leading-6 text-white/50">Connectez-vous pour retrouver votre bibliothèque.</p>
+                <p className="login-eyebrow mt-5">{t("loginPersonal")}</p>
+                <h2 id="login-heading" className="mt-2 text-[32px] font-bold tracking-[-.05em]">{t("loginWelcome")}</h2>
+                <p className="mt-2 text-sm leading-6 text-white/50">{t("loginIntro")}</p>
               </div>
 
               <div className="login-server-status mt-6" aria-live="polite">
@@ -93,8 +95,8 @@ export function LoginForm() {
                   {serverHealth?.online ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-white/80">{serverHealth?.online ? "Bibliothèque disponible" : serverHealth ? "Serveur momentanément indisponible" : "Connexion à la bibliothèque…"}</span>
-                  <span className="mt-0.5 block truncate text-[11px] text-white/40">{serverHealth?.online ? `Jellyfin · ${serverHealth.latencyMs ?? "—"} ms` : "Connexion sécurisée à votre serveur Jellyfin"}</span>
+                  <span className="block text-xs font-semibold text-white/80">{serverHealth?.online ? t("loginServerReady") : serverHealth ? t("loginServerDown") : t("loginServerChecking")}</span>
+                  <span className="mt-0.5 block truncate text-[11px] text-white/40">{serverHealth?.online ? `Jellyfin · ${serverHealth.latencyMs ?? "—"} ms` : t("loginSecureServer")}</span>
                 </span>
                 <span className={`login-server-status__dot ${serverHealth?.online ? "is-online" : ""}`} />
               </div>
@@ -109,30 +111,30 @@ export function LoginForm() {
 
               <div className="mt-7 flex flex-col gap-5">
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="username" className="text-xs font-semibold text-white/75">Nom d&apos;utilisateur</Label>
-                  <Input id="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Saisissez votre identifiant" required autoFocus className="login-field h-[50px]" />
+                  <Label htmlFor="username" className="text-xs font-semibold text-white/75">{t("username")}</Label>
+                  <Input id="username" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t("usernamePlaceholder")} required autoFocus className="login-field h-[50px]" />
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Label htmlFor="password" className="text-xs font-semibold text-white/75">Mot de passe</Label>
+                  <Label htmlFor="password" className="text-xs font-semibold text-white/75">{t("password")}</Label>
                   <div className="login-password-field">
-                    <Input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Saisissez votre mot de passe" required className="login-field h-[50px] pr-12" />
-                    <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={showPassword} className="login-password-toggle">{showPassword ? <EyeOff className="size-[17px]" /> : <Eye className="size-[17px]" />}</button>
+                    <Input id="password" type={showPassword ? "text" : "password"} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t("passwordPlaceholder")} required className="login-field h-[50px] pr-12" />
+                    <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? t("hidePassword") : t("showPassword")} aria-pressed={showPassword} className="login-password-toggle">{showPassword ? <EyeOff className="size-[17px]" /> : <Eye className="size-[17px]" />}</button>
                   </div>
                 </div>
 
                 {error ? <p role="alert" className="login-error"><ShieldCheck className="mt-0.5 size-4 shrink-0" />{error}</p> : null}
 
                 <Button type="submit" disabled={loading} className="login-submit mt-1 h-[52px] w-full font-semibold">
-                  {loading ? <><Loader2 className="size-4 animate-spin" /> Connexion en cours…</> : <>Accéder à ma bibliothèque <ArrowRight className="size-4" /></>}
+                  {loading ? <><Loader2 className="size-4 animate-spin" /> {t("loginLoading")}</> : <>{t("loginAction")} <ArrowRight className="size-4" /></>}
                 </Button>
               </div>
 
               <div className="login-panel__footer">
-                <p>La création de compte est gérée par votre administrateur Jellyfin.</p>
-                <span><LockKeyhole className="size-3" /> Vos identifiants restent privés</span>
+                <p>{t("loginAccountNotice")}</p>
+                <span><LockKeyhole className="size-3" /> {t("loginCredentialsPrivate")}</span>
               </div>
             </form>
-            <p className="mt-5 text-center text-[11px] text-white/30">JFLX <span className="mx-1.5">·</span> Propulsé par Jellyfin</p>
+            <p className="mt-5 text-center text-[11px] text-white/30">JFLX <span className="mx-1.5">·</span> {t("poweredByJellyfin")}</p>
           </section>
         </div>
       </main>

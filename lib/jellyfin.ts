@@ -132,9 +132,10 @@ async function apiFetch<T>(
 ): Promise<T> {
   const res = await fetch(`${session.serverUrl}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: buildAuthHeader(session.deviceId, session.accessToken),
+  headers: {
+  "Content-Type": "application/json",
+  "Accept-Language": typeof document !== "undefined" ? document.documentElement.lang : "fr",
+  Authorization: buildAuthHeader(session.deviceId, session.accessToken),
       ...(init?.headers ?? {}),
     },
   })

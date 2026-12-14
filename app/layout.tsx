@@ -6,7 +6,13 @@ import { notFound, redirect } from 'next/navigation'
 import { AUTH_COOKIE_NAME, getJellyfinServerSession, getTrustedClientIp, isClientTemporarilyBlocked, recordFailedAccess } from '@/lib/jellyfin-session'
 import { SiteStatusBoundary } from '@/components/site-status-boundary'
 import { JellyfinProvider } from '@/components/jellyfin-provider'
+import { LocaleProvider } from '@/components/locale-provider'
+import { DeploymentUpdateNotice } from '@/components/deployment-update-notice'
+import { isLocaleLanguage, isLocaleRegion, type LocaleRegion } from '@/lib/locale'
+import { getSiteFeatures } from '@/lib/site-features'
 import { OfflineSupport } from '@/components/offline-support'
+import { SitePerformanceAlert } from '@/components/site-performance-alert'
+import { SecurityConnectionAlert } from '@/components/security-connection-alert'
 import { getSiteStatus } from '@/lib/site-status'
 import './globals.css'
 
@@ -35,10 +41,18 @@ export default async function RootLayout({
 }>) {
   const [requestHeaders, siteStatus] = await Promise.all([headers(), getSiteStatus()])
   const pathname = requestHeaders.get('x-jflx-pathname') ?? '/'
-  const statusPreviewPaths = ['/404', '/maintenance', '/mise-a-jour', '/site-ferme', '/fermeture-definitive']
+  const regionHeader = requestHeaders.get('x-jflx-region')
+  const region: LocaleRegion = isLocaleRegion(regionHeader) ? regionHeader : 'fr'
+  const detectedRegionHeader = requestHeaders.get('x-jflx-detected-region')
+  const detectedRegion: LocaleRegion = isLocaleRegion(detectedRegionHeader) ? detectedRegionHeader : region
+  const hasDetectedRegion = requestHeaders.get('x-jflx-region-detected') === 'true'
+  const languageHeader = requestHeaders.get('x-jflx-language')
+  const language = isLocaleLanguage(languageHeader) ? languageHeader : region === 'de' ? 'de' : 'fr'
+  const siteFeatures = await getSiteFeatures()
+  const statusPreviewPaths = ['/404', '/maintenance', '/mise-a-jour', '/site-ferme', '/fermeture-definitive', '/unavailable', '/film-attente']
   const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
-  const isPublicRoute = pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
-  const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification']
+  const isPublicRoute = pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+  const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification', '/verif-ip-sec']
   const isProtectedRoute = pathname === '/' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
   if (isProtectedRoute && (siteStatus.mode === 'online' || isAdminPath)) {
@@ -56,14 +70,21 @@ export default async function RootLayout({
 
   return (
     <html
-      lang="fr"
+      lang={language}
       className={`${geistSans.variable} ${geistMono.variable} bg-background`}
     >
       <body className="font-sans antialiased">
         <SiteStatusBoundary initialStatus={siteStatus}>
-          <JellyfinProvider>{children}</JellyfinProvider>
+          <LocaleProvider initialRegion={region} initialLanguage={language} detectedRegion={detectedRegion} hasDetectedRegion={hasDetectedRegion}>
+            <JellyfinProvider>
+              {children}
+              <SecurityConnectionAlert />
+              <DeploymentUpdateNotice initialVersion={process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID ?? 'development'} />
+            </JellyfinProvider>
+          </LocaleProvider>
         </SiteStatusBoundary>
         <OfflineSupport />
+        <SitePerformanceAlert />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

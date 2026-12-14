@@ -5,7 +5,7 @@ import { isIP } from "node:net"
 import { cookies } from "next/headers"
 import { and, eq, gt, lt, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { jflxAccessGuards, jflxAuthSessions } from "@/lib/db/schema"
+import { jflxAccessGuards, jflxAuthSessions, jflxIpBlocks } from "@/lib/db/schema"
 import { SERVER_URL, type JellyfinSession } from "@/lib/jellyfin"
 
 export const AUTH_COOKIE_NAME = "jflx_session"
@@ -19,6 +19,7 @@ export const AUTH_COOKIE_OPTIONS = {
 }
 
 const ATTEMPT_WINDOW_MS = 10 * 60 * 1000
+const SUSPICIOUS_FAILED_ATTEMPTS = 4
 const MAX_FAILED_ATTEMPTS = 8
 const BLOCK_DURATION_MS = 15 * 60 * 1000
 
@@ -26,9 +27,13 @@ function hashSessionToken(token: string) {
   return createHash("sha256").update(token).digest("hex")
 }
 
-function hashClientIp(ip: string) {
+export function getClientIpFingerprint(ip: string) {
   const key = process.env.DATABASE_URL ?? "jflx-local-ip-hash"
   return createHmac("sha256", key).update(ip).digest("hex")
+}
+
+function hashClientIp(ip: string) {
+  return getClientIpFingerprint(ip)
 }
 
 export function getTrustedClientIp(requestHeaders: Headers): string | null {
@@ -43,11 +48,50 @@ export function getTrustedClientIp(requestHeaders: Headers): string | null {
 
 export async function isClientTemporarilyBlocked(ip: string | null) {
   if (!ip) return false
-  const [record] = await db.select({ blockedUntil: jflxAccessGuards.blockedUntil })
+  const ipHash = hashClientIp(ip)
+  const now = new Date()
+  const [[automatic], [manual]] = await Promise.all([
+    db.select({ blockedUntil: jflxAccessGuards.blockedUntil })
+      .from(jflxAccessGuards)
+      .where(eq(jflxAccessGuards.ipHash, ipHash))
+      .limit(1),
+    db.select({ expiresAt: jflxIpBlocks.expiresAt })
+      .from(jflxIpBlocks)
+      .where(eq(jflxIpBlocks.ipHash, ipHash))
+      .limit(1),
+  ])
+  if (manual?.expiresAt && manual.expiresAt.getTime() <= now.getTime()) {
+    await db.delete(jflxIpBlocks).where(eq(jflxIpBlocks.ipHash, ipHash))
+  }
+  return Boolean(
+    automatic?.blockedUntil && automatic.blockedUntil.getTime() > now.getTime()
+    || manual && (!manual.expiresAt || manual.expiresAt.getTime() > now.getTime()),
+  )
+}
+
+export async function getClientAccessStatus(ip: string | null) {
+  if (!ip) return { failedAttempts: 0, suspicious: false, blockedUntil: null as string | null }
+  const [record] = await db.select({
+    attemptCount: jflxAccessGuards.attemptCount,
+    windowStartedAt: jflxAccessGuards.windowStartedAt,
+    blockedUntil: jflxAccessGuards.blockedUntil,
+  })
     .from(jflxAccessGuards)
     .where(eq(jflxAccessGuards.ipHash, hashClientIp(ip)))
     .limit(1)
-  return Boolean(record?.blockedUntil && record.blockedUntil.getTime() > Date.now())
+
+  if (!record) return { failedAttempts: 0, suspicious: false, blockedUntil: null }
+
+  const now = Date.now()
+  const isBlocked = Boolean(record.blockedUntil && record.blockedUntil.getTime() > now)
+  const isInWindow = now - record.windowStartedAt.getTime() < ATTEMPT_WINDOW_MS
+  const failedAttempts = isInWindow ? record.attemptCount : 0
+
+  return {
+    failedAttempts,
+    suspicious: isBlocked || failedAttempts >= SUSPICIOUS_FAILED_ATTEMPTS,
+    blockedUntil: isBlocked ? record.blockedUntil?.toISOString() ?? null : null,
+  }
 }
 
 export async function recordFailedAccess(ip: string | null) {

@@ -1,4 +1,4 @@
-import { integer, pgTable, smallint, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, pgTable, smallint, text, timestamp } from "drizzle-orm/pg-core"
 
 export const jflxAuthSessions = pgTable("jflx_auth_sessions", {
   id: text("id").primaryKey(),
@@ -25,4 +25,31 @@ export const jflxSiteStatus = pgTable("jflx_site_status", {
   message: text("message").notNull().default(""),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const jflxIpBlocks = pgTable("jflx_ip_blocks", {
+  ipHash: text("ip_hash").primaryKey(),
+  reason: text("reason").notNull().default(""),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+})
+
+export const jflxSiteFeatures = pgTable("jflx_site_features", {
+  id: smallint("id").primaryKey(),
+  filmWaitQueueEnabled: boolean("film_wait_queue_enabled").notNull().default(false),
+  filmWaitQueueCapacity: integer("film_wait_queue_capacity").notNull().default(20),
+  unavailableEnabled: boolean("unavailable_enabled").notNull().default(false),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+})
+
+export const jflxWaitQueue = pgTable("jflx_wait_queue", {
+  tokenHash: text("token_hash").primaryKey(),
+  ipHash: text("ip_hash").notNull(),
+  userId: text("user_id"),
+  status: text("status").notNull().default("waiting"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  admittedUntil: timestamp("admitted_until", { withTimezone: true }),
 })
