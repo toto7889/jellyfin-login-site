@@ -6,8 +6,8 @@ type XRSystemHandle = {
   requestSession: (mode: "immersive-vr", options: { optionalFeatures: string[] }) => Promise<XRSessionHandle>
 }
 type XRNavigator = Navigator & { xr?: XRSystemHandle }
-export type SpatialAudioMode = "off" | "normal" | "automatic" | "dynamic" | "music" | "fourdx"
-type SpatialAudioRig = { context: AudioContext; panner: PannerNode; analyser: AnalyserNode; bass: BiquadFilterNode; presence: BiquadFilterNode; enabled: boolean; mode: SpatialAudioMode; frame: number }
+export type SpatialAudioMode = "off" | "normal" | "automatic" | "dynamic" | "autoPan" | "music" | "fourdx" | "immersion"
+type SpatialAudioRig = { context: AudioContext; panner: PannerNode; analyser: AnalyserNode; leftAnalyser: AnalyserNode; rightAnalyser: AnalyserNode; bass: BiquadFilterNode; presence: BiquadFilterNode; compressor: DynamicsCompressorNode; enabled: boolean; mode: SpatialAudioMode; frame: number }
 
 const audioRigs = new WeakMap<HTMLVideoElement, SpatialAudioRig>()
 
@@ -30,10 +30,23 @@ function getSpatialAudioRig(video: HTMLVideoElement): SpatialAudioRig | null {
     const context = new AudioContext()
     const source = context.createMediaElementSource(video)
     const analyser = context.createAnalyser()
+    const splitter = context.createChannelSplitter(2)
+    const leftAnalyser = context.createAnalyser()
+    const rightAnalyser = context.createAnalyser()
     const bass = context.createBiquadFilter()
     const presence = context.createBiquadFilter()
     const panner = context.createPanner()
+    const compressor = context.createDynamicsCompressor()
     analyser.fftSize = 1024
+    leftAnalyser.fftSize = 512
+    rightAnalyser.fftSize = 512
+    splitter.channelCount = 2
+    splitter.channelCountMode = "explicit"
+    compressor.threshold.value = -18
+    compressor.knee.value = 12
+    compressor.ratio.value = 2.5
+    compressor.attack.value = 0.012
+    compressor.release.value = 0.22
     bass.type = "lowshelf"
     bass.frequency.value = 180
     presence.type = "highshelf"
@@ -46,11 +59,15 @@ function getSpatialAudioRig(video: HTMLVideoElement): SpatialAudioRig | null {
     panner.positionY.value = 0
     panner.positionZ.value = 0
     source.connect(analyser)
+    source.connect(splitter)
+    splitter.connect(leftAnalyser, 0)
+    splitter.connect(rightAnalyser, 1)
     analyser.connect(bass)
     bass.connect(presence)
     presence.connect(panner)
-    panner.connect(context.destination)
-    const rig = { context, panner, analyser, bass, presence, enabled: false, mode: "off" as SpatialAudioMode, frame: 0 }
+    panner.connect(compressor)
+    compressor.connect(context.destination)
+    const rig = { context, panner, analyser, leftAnalyser, rightAnalyser, bass, presence, compressor, enabled: false, mode: "off" as SpatialAudioMode, frame: 0 }
     audioRigs.set(video, rig)
     return rig
   } catch {
@@ -65,6 +82,9 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode) {
   rig.panner.panningModel = enabled ? "HRTF" : "equalpower"
   rig.bass.gain.setTargetAtTime(mode === "music" ? 2 : mode === "fourdx" ? 5 : 0, rig.context.currentTime, 0.08)
   rig.presence.gain.setTargetAtTime(mode === "music" ? 1.5 : mode === "fourdx" ? 1 : 0, rig.context.currentTime, 0.08)
+  rig.compressor.threshold.setTargetAtTime(mode === "immersion" ? -24 : -18, rig.context.currentTime, 0.08)
+  rig.compressor.ratio.setTargetAtTime(mode === "immersion" ? 3 : 2.5, rig.context.currentTime, 0.08)
+  rig.compressor.knee.setTargetAtTime(mode === "immersion" ? 18 : 12, rig.context.currentTime, 0.08)
   if (rig.frame) cancelAnimationFrame(rig.frame)
   rig.frame = 0
   const now = rig.context.currentTime
@@ -72,10 +92,23 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode) {
   rig.panner.positionY.setTargetAtTime(0, now, 0.08)
   rig.panner.positionZ.setTargetAtTime(enabled ? -1 : 0, now, 0.08)
 
-  if (mode === "automatic" || mode === "dynamic" || mode === "fourdx") {
+  if (mode === "automatic" || mode === "dynamic" || mode === "fourdx" || mode === "autoPan") {
     const spectrum = new Uint8Array(rig.analyser.frequencyBinCount)
+    const leftSpectrum = new Uint8Array(rig.leftAnalyser.frequencyBinCount)
+    const rightSpectrum = new Uint8Array(rig.rightAnalyser.frequencyBinCount)
     const analyze = () => {
       if (rig.mode !== mode) return
+      if (mode === "autoPan") {
+        rig.leftAnalyser.getByteFrequencyData(leftSpectrum)
+        rig.rightAnalyser.getByteFrequencyData(rightSpectrum)
+        const energy = (values: Uint8Array) => values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length)
+        const left = energy(leftSpectrum)
+        const right = energy(rightSpectrum)
+        const balance = (right - left) / Math.max(12, left + right)
+        rig.panner.positionX.setTargetAtTime(Math.max(-0.9, Math.min(0.9, balance * 1.8)), rig.context.currentTime, 0.12)
+        rig.frame = requestAnimationFrame(analyze)
+        return
+      }
       rig.analyser.getByteFrequencyData(spectrum)
       const lowEnd = Math.max(1, Math.floor(spectrum.length * 0.12))
       const midEnd = Math.max(lowEnd + 1, Math.floor(spectrum.length * 0.48))
