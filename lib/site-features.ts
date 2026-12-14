@@ -7,6 +7,7 @@ export type SiteFeatures = {
   filmWaitQueueEnabled: boolean
   filmWaitQueueCapacity: number
   unavailableEnabled: boolean
+  blockedCountryCodes: string[]
   updatedAt: string | null
 }
 
@@ -14,6 +15,7 @@ export const DEFAULT_SITE_FEATURES: SiteFeatures = {
   filmWaitQueueEnabled: false,
   filmWaitQueueCapacity: 20,
   unavailableEnabled: false,
+  blockedCountryCodes: [],
   updatedAt: null,
 }
 
@@ -22,6 +24,7 @@ function toSiteFeatures(row: typeof jflxSiteFeatures.$inferSelect): SiteFeatures
     filmWaitQueueEnabled: row.filmWaitQueueEnabled,
     filmWaitQueueCapacity: row.filmWaitQueueCapacity,
     unavailableEnabled: row.unavailableEnabled,
+    blockedCountryCodes: row.blockedCountryCodes,
     updatedAt: row.updatedAt.toISOString(),
   }
 }
@@ -39,6 +42,7 @@ export async function saveSiteFeatures(input: {
   filmWaitQueueEnabled: boolean
   filmWaitQueueCapacity: number
   unavailableEnabled: boolean
+  blockedCountryCodes: string[]
   updatedBy: string
 }): Promise<SiteFeatures> {
   const [row] = await db

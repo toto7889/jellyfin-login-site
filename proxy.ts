@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { isCountryBlocked } from "@/lib/blocked-countries"
 import { defaultLanguageForRegion, isLocaleLanguage, isLocaleRegion, regionForCountry, type LocaleRegion } from "@/lib/locale"
 
 function isInfrastructurePath(pathname: string) {
@@ -10,12 +11,31 @@ function cookieRegion(request: NextRequest): LocaleRegion | null {
   return isLocaleRegion(value) ? value : null
 }
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
+  const routePath = pathname.replace(/^\/(fr|be|de|en|ru)(?=\/|$)/, "") || "/"
+  const adminRoute = routePath === "/admin" || routePath.startsWith("/admin/") || routePath === "/api/admin" || routePath.startsWith("/api/admin/")
+  const staticAsset = pathname.startsWith("/_next/") || /\.[^/]+$/.test(pathname)
+  const countryCode = request.headers.get("x-vercel-ip-country")?.trim().toUpperCase()
+  if (!adminRoute && !staticAsset && await isCountryBlocked(countryCode)) {
+    const languageCookie = request.cookies.get("jflx_language")?.value
+    const language = isLocaleLanguage(languageCookie) ? languageCookie : "fr"
+    const blockedCopy = language === "nl"
+      ? { title: "Toegang niet beschikbaar", text: "Deze mediadienst is niet beschikbaar in uw land/regio." }
+      : language === "de"
+        ? { title: "Zugriff nicht verfügbar", text: "Dieser Mediendienst ist in Ihrem Land oder Ihrer Region nicht verfügbar." }
+        : language === "ru"
+          ? { title: "Доступ недоступен", text: "Этот медиасервис недоступен в вашей стране или регионе." }
+          : language === "en"
+            ? { title: "Access unavailable", text: "This media service is not available in your country or region." }
+            : { title: "Accès indisponible", text: "Ce service multimédia n’est pas disponible dans votre pays ou région." }
+    return new NextResponse(`<!doctype html><html lang="${language ?? "fr"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${blockedCopy.title} · JFLX</title><body style="margin:0;background:#090909;color:#f5f5f5;font-family:system-ui,sans-serif;min-height:100vh;display:grid;place-items:center"><main style="max-width:34rem;padding:2rem;text-align:center"><p style="font-size:.75rem;letter-spacing:.24em;color:#e50914;font-weight:700">JFLX · ACCESS</p><h1 style="font-size:2rem">${blockedCopy.title}</h1><p style="color:#aaa;line-height:1.6">${blockedCopy.text}</p></main></body></html>`, { status: 403, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } })
+  }
   const languageChange = pathname.match(/^\/change-(fr|de|nl|en|ru)$/)?.[1]
   if (languageChange) {
-    const region: LocaleRegion = languageChange === "nl" ? "be" : languageChange === "de" ? "de" : "fr"
-    const routePrefix = languageChange === "nl" ? "be" : languageChange
+    const currentRegion = cookieRegion(request) ?? "fr"
+    const region: LocaleRegion = languageChange === "nl" ? "be" : languageChange === "de" ? "de" : languageChange === "fr" ? currentRegion === "be" ? "be" : "fr" : currentRegion
+    const routePrefix = languageChange === "en" || languageChange === "ru" ? languageChange : region
     const rawReturnTo = request.nextUrl.searchParams.get("returnTo") ?? "/"
     const safeReturnTo = rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//") ? rawReturnTo : "/"
     const returnUrl = new URL(safeReturnTo, request.nextUrl.origin)

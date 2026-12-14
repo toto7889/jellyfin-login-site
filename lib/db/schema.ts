@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { boolean, integer, pgTable, smallint, text, timestamp } from "drizzle-orm/pg-core"
 
 export const jflxAuthSessions = pgTable("jflx_auth_sessions", {
@@ -40,6 +41,7 @@ export const jflxSiteFeatures = pgTable("jflx_site_features", {
   filmWaitQueueEnabled: boolean("film_wait_queue_enabled").notNull().default(false),
   filmWaitQueueCapacity: integer("film_wait_queue_capacity").notNull().default(20),
   unavailableEnabled: boolean("unavailable_enabled").notNull().default(false),
+  blockedCountryCodes: text("blocked_country_codes").array().notNull().default(sql`'{}'::text[]`),
   updatedBy: text("updated_by"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 })

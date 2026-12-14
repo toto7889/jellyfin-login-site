@@ -27,7 +27,7 @@ export function LocaleProvider({ initialRegion, initialLanguage, detectedRegion 
 
   const setLanguage = useCallback(async (nextLanguage: LocaleLanguage) => {
     if (!isLocaleLanguage(nextLanguage)) return
-    const nextRegion: LocaleRegion = nextLanguage === "nl" ? "be" : nextLanguage === "de" ? "de" : nextLanguage === "fr" ? "fr" : region
+    const nextRegion: LocaleRegion = nextLanguage === "nl" ? "be" : nextLanguage === "de" ? "de" : nextLanguage === "fr" ? region === "be" ? "be" : "fr" : region
     const response = await fetch("/api/locale", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

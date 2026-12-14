@@ -49,7 +49,7 @@ export function LoginForm() {
       const nextPath = requestedPath?.startsWith("/") && !requestedPath.startsWith("//") ? requestedPath : "/"
       router.push(nextPath)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Connexion impossible. Vérifiez vos identifiants puis réessayez.")
+      setError(err instanceof Error ? err.message : t("loginFailure"))
     } finally {
       setLoading(false)
     }
@@ -138,7 +138,7 @@ export function LoginForm() {
           </section>
         </div>
       </main>
-      {loading || navigating ? <div role="status" aria-live="polite" aria-label={loading ? "Connexion à Jellyfin en cours" : "Connexion réussie, ouverture de votre médiathèque"} className="login-transition"><div className="login-transition__card"><span className="login-transition__mark"><Play className="size-7 fill-current" /></span><p className="text-3xl font-black tracking-[-.08em]">JFLX</p><h2 className="text-lg font-semibold">{loading ? "Connexion sécurisée" : `Bienvenue, ${username.trim()}`}</h2><p className="text-sm text-white/55">{loading ? "Vérification de vos identifiants auprès de votre bibliothèque…" : "Préparation de votre espace multimédia…"}</p><div className="login-transition__track"><span /></div><div className="flex items-center gap-2 text-xs text-white/40"><Loader2 className="size-3.5 animate-spin" />{loading ? "Connexion à Jellyfin en cours" : "Ouverture de votre bibliothèque"}</div></div></div> : null}
+      {loading || navigating ? <div role="status" aria-live="polite" aria-label={loading ? t("loginLoading") : t("loginOpening")} className="login-transition"><div className="login-transition__card"><span className="login-transition__mark"><Play className="size-7 fill-current" /></span><p className="text-3xl font-black tracking-[-.08em]">JFLX</p><h2 className="text-lg font-semibold">{loading ? t("loginServerChecking") : `${t("loginWelcome")} ${username.trim()}`}</h2><p className="text-sm text-white/55">{loading ? t("loginVerifying") : t("loginPreparing")}</p><div className="login-transition__track"><span /></div><div className="flex items-center gap-2 text-xs text-white/40"><Loader2 className="size-3.5 animate-spin" />{loading ? t("loginLoading") : t("loginOpening")}</div></div></div> : null}
     </>
   )
 }

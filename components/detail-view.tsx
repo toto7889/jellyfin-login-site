@@ -5,6 +5,7 @@ import useSWR from "swr"
 import { useEffect, useState } from "react"
 import { ArrowDown, Check, ChevronRight, Clock3, Film, Heart, Loader2, Play, Share2, Sparkles, Star, User } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
+import { useLocale } from "@/components/locale-provider"
 import { VideoPlayer } from "@/components/video-player"
 import { Button } from "@/components/ui/button"
 import {
@@ -46,6 +47,7 @@ function DetailContent({
   itemId: string
 }) {
   const { preferences, toggleFavorite } = useJellyfin()
+  const { language, t } = useLocale()
   const [playing, setPlaying] = useState<PlayTarget | null>(null)
   const [cachedPlayback, setCachedPlayback] = useState<PlayTarget | null>(null)
   const [launching, setLaunching] = useState(false)
@@ -65,7 +67,7 @@ function DetailContent({
   }
 
   const { data, error, isLoading } = useSWR(
-    ["item", session.userId, itemId],
+    ["item", session.userId, itemId, language],
     async () => {
       const item = await getItem(session, itemId)
       if (item.Type === "Series") {
@@ -77,13 +79,13 @@ function DetailContent({
   )
   const { data: localTrailers, isLoading: trailersLoading } = useSWR(
     data?.item && (data.item.Type === "Movie" || data.item.Type === "Series")
-      ? ["local-trailers", session.userId, itemId]
+      ? ["local-trailers", session.userId, itemId, language]
       : null,
     () => getLocalTrailers(session, itemId),
     { shouldRetryOnError: false },
   )
   const { data: previewEpisodes, isLoading: previewEpisodesLoading } = useSWR(
-    data?.item.Type === "Series" ? ["preview-episodes", session.userId, itemId] : null,
+    data?.item.Type === "Series" ? ["preview-episodes", session.userId, itemId, language] : null,
     () => getEpisodes(session, itemId),
     { shouldRetryOnError: false },
   )
@@ -157,9 +159,9 @@ function DetailContent({
         <header className="relative z-10 mx-auto flex max-w-[1500px] items-center justify-between px-5 py-5 sm:px-10">
           <a href="/" className="text-xs font-bold uppercase tracking-[.28em] text-white/75 transition hover:text-white">JFLX <span className="ml-2 text-white/35">/ HUB</span></a>
           <nav aria-label="Navigation média" className="hidden items-center gap-6 text-sm text-white/65 sm:flex">
-            <a href="#fiche" className="transition hover:text-white">Aperçu</a>
-            {isSeries ? <a href="#episodes" className="transition hover:text-white">Épisodes</a> : null}
-            <a href="#distribution" className="transition hover:text-white">Distribution</a>
+            <a href="#fiche" className="transition hover:text-white">{t("preview")}</a>
+            {isSeries ? <a href="#episodes" className="transition hover:text-white">{t("episodes")}</a> : null}
+            <a href="#distribution" className="transition hover:text-white">{t("distribution")}</a>
           </nav>
           <a href="/" aria-label="Retour à l’accueil" className="rounded-full border border-white/20 bg-black/20 px-4 py-2 text-sm text-white/80 backdrop-blur transition hover:bg-white/10">Catalogue</a>
         </header>
@@ -167,7 +169,7 @@ function DetailContent({
         <div id="fiche" className="relative z-10 mx-auto flex min-h-[590px] max-w-[1500px] items-end px-5 pb-12 pt-16 sm:min-h-[650px] sm:px-10 sm:pb-16">
           <div className="grid w-full items-end gap-8 sm:grid-cols-[minmax(0,1fr)_220px] lg:grid-cols-[minmax(0,1fr)_260px]">
             <div className="max-w-3xl">
-              <p className="mb-4 text-[11px] font-semibold uppercase tracking-[.3em] text-[#f2bb55]">{isSeries ? "Série originale" : "Film sélectionné"} <span className="mx-2 text-white/30">•</span> Votre bibliothèque Jellyfin</p>
+              <p className="mb-4 text-[11px] font-semibold uppercase tracking-[.3em] text-[#f2bb55]">{isSeries ? t("originalSeries") : t("selectedMovie")} <span className="mx-2 text-white/30">•</span> {t("yourJellyfinLibrary")}</p>
               {logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logo} alt={item.Name} crossOrigin="anonymous" className="mb-5 max-h-24 max-w-[min(90vw,520px)] object-contain object-left drop-shadow-2xl sm:max-h-32" />
@@ -194,9 +196,9 @@ function DetailContent({
                     durationTicks: isSeries ? primaryEpisode?.RunTimeTicks : item.RunTimeTicks,
                   })
                 }} disabled={launching || (isSeries && !primaryEpisode)} className="min-w-40 rounded-full bg-white px-7 font-bold text-black shadow-xl shadow-black/20 transition hover:scale-[1.03] hover:bg-white/90 active:scale-95">
-                  <Play className="size-4 fill-current" />{launching ? "Ouverture…" : resumeTicks > 0 ? (isSeries ? "Reprendre l’épisode" : "Reprendre") : isSeries ? "Lancer la série" : "Lecture"}
+                  <Play className="size-4 fill-current" />{launching ? "…" : resumeTicks > 0 ? (isSeries ? t("resume") : t("resume")) : t("play")}
                 </Button>
-                {previewItem && (isLocalTrailer || isSeries) ? <Button size="lg" variant="outline" onClick={openPreview} className="rounded-full border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20"><Play className="size-4" />{isLocalTrailer ? "Bande-annonce" : resumedEpisode ? "Aperçu de l’épisode" : "Aperçu"}</Button> : null}
+                {previewItem && (isLocalTrailer || isSeries) ? <Button size="lg" variant="outline" onClick={openPreview} className="rounded-full border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20"><Play className="size-4" />{isLocalTrailer ? t("trailer") : resumedEpisode ? t("episodePreview") : t("preview")}</Button> : null}
                 <Button size="icon" variant="outline" aria-label="Partager" onClick={async () => {
                   const shareData = { title: item.Name, text: `Regarder ${item.Name} sur JFLX`, url: window.location.href }
                   if (navigator.share) await navigator.share(shareData).catch(() => undefined)
@@ -209,7 +211,7 @@ function DetailContent({
                 </Button>
                 {shared ? <span role="status" className="self-center text-xs text-white/70">Lien copié</span> : null}
               </div>
-              {resumePercent > 0 && resumePercent < 100 ? <div className="mt-5 max-w-md"><div className="mb-1.5 flex justify-between text-[11px] text-white/55"><span>Reprise de lecture</span><span>{resumePercent}%</span></div><div className="h-1 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-[#f2bb55]" style={{ width: `${resumePercent}%` }} /></div></div> : null}
+              {resumePercent > 0 && resumePercent < 100 ? <div className="mt-5 max-w-md"><p className="mb-2 text-sm text-white/70">{isSeries ? t("resumeEpisodePrompt") : t("resumeMoviePrompt")}</p><div className="mb-1.5 flex justify-between text-[11px] text-white/55"><span>{t("resume")}</span><span>{resumePercent}%</span></div><div className="h-1 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-[#f2bb55]" style={{ width: `${resumePercent}%` }} /></div></div> : null}
               <a href={isSeries ? "#episodes" : "#distribution"} className="mt-6 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-white/50 transition hover:text-white/80"><ArrowDown className="size-3.5" />Explorer le contenu</a>
             </div>
             {poster ? <div className={`hidden justify-self-end transition duration-500 sm:block ${launching ? "scale-110 opacity-70" : "scale-100 opacity-100"}`}>
@@ -223,8 +225,8 @@ function DetailContent({
       <main className="relative z-10 mx-auto max-w-[1500px] px-5 sm:px-10">
         <div className="grid gap-10 border-b border-white/10 py-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section aria-labelledby="synopsis-title">
-            <div className="mb-4 flex items-center gap-3"><span className="h-6 w-1 rounded-full bg-[#f2bb55]" /><h2 id="synopsis-title" className="text-xl font-bold tracking-tight">À propos</h2></div>
-            {item.Overview ? <p className="max-w-4xl text-pretty text-sm leading-7 text-white/65 sm:text-base">{item.Overview}</p> : <p className="text-sm text-white/50">Aucun synopsis n’est disponible pour ce titre.</p>}
+            <div className="mb-4 flex items-center gap-3"><span className="h-6 w-1 rounded-full bg-[#f2bb55]" /><h2 id="synopsis-title" className="text-xl font-bold tracking-tight">{t("aboutTitle")}</h2></div>
+            {item.Overview ? <p className="max-w-4xl text-pretty text-sm leading-7 text-white/65 sm:text-base">{item.Overview}</p> : <p className="text-sm text-white/50">{t("noSynopsis")}</p>}
           </section>
           <dl className="grid content-start grid-cols-2 gap-x-5 gap-y-4 text-sm">
             {directors.length ? <div><dt className="text-xs text-white/40">Réalisation</dt><dd className="mt-1 text-white/80">{directors.map((director) => director.Name).join(", ")}</dd></div> : null}
