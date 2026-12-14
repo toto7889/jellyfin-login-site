@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { ArrowRight, Check, Eye, EyeOff, Film, Loader2, LockKeyhole, Play, ShieldCheck, Sparkles, Wifi, WifiOff } from "lucide-react"
-import { useJellyfin } from "@/components/jellyfin-provider"
+import { LoginRequestError, useJellyfin } from "@/components/jellyfin-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useLocale } from "@/components/locale-provider"
+import { getDeviceHomePath } from "@/lib/device-route"
 
 export function LoginForm() {
   const { login, serverHealth } = useJellyfin()
@@ -46,9 +47,14 @@ export function LoginForm() {
       window.localStorage.setItem("jf_last_account", username.trim())
       setNavigating(true)
       const requestedPath = new URLSearchParams(window.location.search).get("next")
-      const nextPath = requestedPath?.startsWith("/") && !requestedPath.startsWith("//") ? requestedPath : "/"
+      const nextPath = requestedPath?.startsWith("/") && !requestedPath.startsWith("//") && requestedPath !== "/" ? requestedPath : getDeviceHomePath()
       router.push(nextPath)
     } catch (err) {
+      if (err instanceof LoginRequestError && err.status === 429) {
+        setNavigating(true)
+        router.replace("/bloc/no-ip")
+        return
+      }
       setError(err instanceof Error ? err.message : t("loginFailure"))
     } finally {
       setLoading(false)

@@ -9,6 +9,14 @@ const PREFS_KEY = "jf_preferences"
 const FALLBACK_IP = "IP non disponible"
 
 type Preferences = { compact: boolean; accent: "red" | "blue"; favorites: string[]; autoplay: boolean; reduceMotion: boolean; tvMode: boolean }
+
+export class LoginRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = "LoginRequestError"
+  }
+}
+
 type JellyfinContextValue = {
   session: JellyfinSession | null
   ready: boolean
@@ -105,7 +113,7 @@ export function JellyfinProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ username, password, deviceId: getDeviceId() }),
     })
     const result = await response.json() as { session?: JellyfinSession; error?: string }
-    if (!response.ok || !result.session) throw new Error(result.error ?? "Connexion impossible.")
+    if (!response.ok || !result.session) throw new LoginRequestError(result.error ?? "Connexion impossible.", response.status)
     setSession(result.session)
     void refreshIpSecurity()
   }, [refreshIpSecurity])

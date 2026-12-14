@@ -17,7 +17,8 @@ export async function proxy(request: NextRequest) {
   const adminRoute = routePath === "/admin" || routePath.startsWith("/admin/") || routePath === "/api/admin" || routePath.startsWith("/api/admin/")
   const staticAsset = pathname.startsWith("/_next/") || /\.[^/]+$/.test(pathname)
   const countryCode = request.headers.get("x-vercel-ip-country")?.trim().toUpperCase()
-  if (!adminRoute && !staticAsset && await isCountryBlocked(countryCode)) {
+  const isCanonicalSecurityRoute = routePath === "/bloc/no-ip"
+  if (!adminRoute && !isCanonicalSecurityRoute && !staticAsset && await isCountryBlocked(countryCode)) {
     const languageCookie = request.cookies.get("jflx_language")?.value
     const language = isLocaleLanguage(languageCookie) ? languageCookie : "fr"
     const blockedCopy = language === "nl"
@@ -69,6 +70,13 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set("x-jflx-language", language)
 
   if (isInfrastructurePath(pathname)) return NextResponse.next({ request: { headers: requestHeaders } })
+
+  if (["/bloc/no-ip", "/ordi", "/mobil"].includes(pathname)) {
+    const response = NextResponse.next({ request: { headers: requestHeaders } })
+    response.cookies.set("jflx_region", region, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: true })
+    response.cookies.set("jflx_language", language, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", secure: true })
+    return response
+  }
 
   if (localePrefix) {
     const rewriteUrl = request.nextUrl.clone()

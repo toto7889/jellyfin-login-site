@@ -1,9 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { AlertTriangle, CircleAlert, LockKeyhole, RefreshCw, Terminal, Wrench, type LucideIcon } from "lucide-react"
-import { useLocale } from "@/components/locale-provider"
-import type { LocaleLanguage } from "@/lib/locale"
+import { isLocaleLanguage, type LocaleLanguage } from "@/lib/locale"
 import { SITE_STATUS_COPY, type SiteStatus, type SiteStatusMode } from "@/lib/site-status-types"
 
 const statusVisuals: Record<SiteStatusMode, { icon: LucideIcon; label: string; accent: string; iconWrap: string }> = {
@@ -51,8 +51,10 @@ const localizedStatus: Record<LocaleLanguage, { labels: Record<SiteStatusMode, s
 }
 
 export function SiteStatusScreen({ status }: { status: SiteStatus }) {
-  const { language, region } = useLocale()
-  const localePrefix = language === "nl" ? region : language
+  const pathname = usePathname() ?? "/"
+  const routeLocale = pathname.match(/^\/(fr|be|de|en|nl|ru)(?:\/|$)/)?.[1]
+  const language: LocaleLanguage = routeLocale === "be" ? "fr" : routeLocale && isLocaleLanguage(routeLocale) ? routeLocale : "fr"
+  const localePrefix = routeLocale === "be" ? "be" : language
   const copy = localizedStatus[language]
   const visual = statusVisuals[status.mode]
   const Icon = visual.icon

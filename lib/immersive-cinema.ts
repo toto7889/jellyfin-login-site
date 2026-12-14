@@ -6,7 +6,8 @@ type XRSystemHandle = {
   requestSession: (mode: "immersive-vr", options: { optionalFeatures: string[] }) => Promise<XRSessionHandle>
 }
 type XRNavigator = Navigator & { xr?: XRSystemHandle }
-type SpatialAudioRig = { context: AudioContext; panner: PannerNode }
+export type SpatialAudioMode = "off" | "normal" | "automatic" | "dynamic" | "music" | "fourdx"
+type SpatialAudioRig = { context: AudioContext; panner: PannerNode; analyser: AnalyserNode; bass: BiquadFilterNode; presence: BiquadFilterNode; enabled: boolean; mode: SpatialAudioMode; frame: number }
 
 const audioRigs = new WeakMap<HTMLVideoElement, SpatialAudioRig>()
 
@@ -28,22 +29,89 @@ function getSpatialAudioRig(video: HTMLVideoElement): SpatialAudioRig | null {
   try {
     const context = new AudioContext()
     const source = context.createMediaElementSource(video)
+    const analyser = context.createAnalyser()
+    const bass = context.createBiquadFilter()
+    const presence = context.createBiquadFilter()
     const panner = context.createPanner()
-    panner.panningModel = "HRTF"
+    analyser.fftSize = 1024
+    bass.type = "lowshelf"
+    bass.frequency.value = 180
+    presence.type = "highshelf"
+    presence.frequency.value = 3200
+    panner.panningModel = "equalpower"
     panner.distanceModel = "inverse"
     panner.refDistance = 1
     panner.rolloffFactor = 0
     panner.positionX.value = 0
-    panner.positionY.value = 1.8
-    panner.positionZ.value = -6
-    source.connect(panner)
+    panner.positionY.value = 0
+    panner.positionZ.value = 0
+    source.connect(analyser)
+    analyser.connect(bass)
+    bass.connect(presence)
+    presence.connect(panner)
     panner.connect(context.destination)
-    const rig = { context, panner }
+    const rig = { context, panner, analyser, bass, presence, enabled: false, mode: "off" as SpatialAudioMode, frame: 0 }
     audioRigs.set(video, rig)
     return rig
   } catch {
     return null
   }
+}
+
+function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode) {
+  const enabled = mode !== "off"
+  rig.mode = mode
+  rig.enabled = enabled
+  rig.panner.panningModel = enabled ? "HRTF" : "equalpower"
+  rig.bass.gain.setTargetAtTime(mode === "music" ? 2 : mode === "fourdx" ? 5 : 0, rig.context.currentTime, 0.08)
+  rig.presence.gain.setTargetAtTime(mode === "music" ? 1.5 : mode === "fourdx" ? 1 : 0, rig.context.currentTime, 0.08)
+  if (rig.frame) cancelAnimationFrame(rig.frame)
+  rig.frame = 0
+  const now = rig.context.currentTime
+  rig.panner.positionX.setTargetAtTime(0, now, 0.08)
+  rig.panner.positionY.setTargetAtTime(0, now, 0.08)
+  rig.panner.positionZ.setTargetAtTime(enabled ? -1 : 0, now, 0.08)
+
+  if (mode === "automatic" || mode === "dynamic" || mode === "fourdx") {
+    const spectrum = new Uint8Array(rig.analyser.frequencyBinCount)
+    const analyze = () => {
+      if (rig.mode !== mode) return
+      rig.analyser.getByteFrequencyData(spectrum)
+      const lowEnd = Math.max(1, Math.floor(spectrum.length * 0.12))
+      const midEnd = Math.max(lowEnd + 1, Math.floor(spectrum.length * 0.48))
+      const average = (start: number, end: number) => {
+        let sum = 0
+        for (let i = start; i < end; i += 1) sum += spectrum[i]
+        return sum / (end - start) / 255
+      }
+      const bassEnergy = average(0, lowEnd)
+      const midEnergy = average(lowEnd, midEnd)
+      const highEnergy = average(midEnd, spectrum.length)
+      const balance = (highEnergy - bassEnergy) / Math.max(0.15, highEnergy + bassEnergy)
+      const now = rig.context.currentTime
+      const movement = mode === "dynamic" ? 0.9 : mode === "fourdx" ? 0.55 : 0.48
+      rig.panner.positionX.setTargetAtTime(Math.max(-movement, Math.min(movement, balance * movement)), now, 0.16)
+      rig.panner.positionZ.setTargetAtTime(-1 - midEnergy * (mode === "fourdx" ? 0.7 : 0.35), now, 0.16)
+      rig.frame = requestAnimationFrame(analyze)
+    }
+    rig.frame = requestAnimationFrame(analyze)
+  }
+}
+
+export async function configureSpatialAudioMode(video: HTMLVideoElement, mode: SpatialAudioMode): Promise<boolean> {
+  const rig = getSpatialAudioRig(video)
+  if (!rig) return false
+  try {
+    if (mode !== "off") await rig.context.resume()
+    applySpatialAudioMode(rig, mode)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function configureSpatialAudio(video: HTMLVideoElement, enabled: boolean): Promise<boolean> {
+  return configureSpatialAudioMode(video, enabled ? "normal" : "off")
 }
 
 function updateAudioListener(context: AudioContext, camera: THREE.Camera) {
@@ -95,8 +163,9 @@ export async function startImmersiveCinema(video: HTMLVideoElement, onEnd: () =>
   scene.add(screen)
 
   const audioRig = getSpatialAudioRig(video)
+  const previousAudioMode = audioRig?.mode ?? "off"
   if (audioRig) {
-    audioRig.panner.panningModel = "HRTF"
+    applySpatialAudioMode(audioRig, "normal")
     await audioRig.context.resume().catch(() => undefined)
   }
 
@@ -110,12 +179,7 @@ export async function startImmersiveCinema(video: HTMLVideoElement, onEnd: () =>
     ;(screen.material as THREE.Material).dispose()
     texture.dispose()
     renderer.domElement.remove()
-    if (audioRig) {
-      audioRig.panner.panningModel = "equalpower"
-      audioRig.panner.positionX.setTargetAtTime(0, audioRig.context.currentTime, 0.05)
-      audioRig.panner.positionY.setTargetAtTime(0, audioRig.context.currentTime, 0.05)
-      audioRig.panner.positionZ.setTargetAtTime(0, audioRig.context.currentTime, 0.05)
-    }
+    if (audioRig) applySpatialAudioMode(audioRig, previousAudioMode)
     onEnd()
   }
 

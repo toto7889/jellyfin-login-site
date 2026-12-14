@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { cookies, headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
-import { AUTH_COOKIE_NAME, getJellyfinServerSession, getTrustedClientIp, isClientTemporarilyBlocked, recordFailedAccess } from '@/lib/jellyfin-session'
+import { AUTH_COOKIE_NAME, getJellyfinServerSession, getTrustedClientIp, isClientTemporarilyBlocked } from '@/lib/jellyfin-session'
 import { SiteStatusBoundary } from '@/components/site-status-boundary'
 import { JellyfinProvider } from '@/components/jellyfin-provider'
 import { LocaleProvider } from '@/components/locale-provider'
@@ -54,21 +54,22 @@ export default async function RootLayout({
   const languageSelectionPaths = ['/change-langue', '/mobile/langue/page', '/ordi/lange/page', '/ordi/langue/page', '/tablette/langue/page', '/tabllete/langue/page']
   const recoveryPaths = ['/recovery', '/dem/sansechech/site']
   const isSafeMode = siteStatus.mode === 'safe_development' || siteStatus.mode === 'safe_maintenance'
-  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/login' || pathname === '/bloc/no-ip' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
 
-  if (isSafeMode && pathname !== '/dem/sansechech/site' && pathname !== '/recovery' && !isAdminPath) redirect('/dem/sansechech/site')
+  if (isSafeMode && pathname !== '/dem/sansechech/site' && pathname !== '/recovery' && pathname !== '/bloc/no-ip' && !isAdminPath) redirect('/dem/sansechech/site')
   const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification', '/verif-ip-sec']
-  const isProtectedRoute = pathname === '/' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  const isProtectedRoute = pathname === '/' || pathname === '/ordi' || pathname === '/mobil' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+
+  if (isProtectedRoute) {
+    const clientIp = getTrustedClientIp(requestHeaders)
+    if (await isClientTemporarilyBlocked(clientIp)) redirect('/bloc/no-ip')
+  }
 
   if (isProtectedRoute && (siteStatus.mode === 'online' || isAdminPath)) {
     const cookieStore = await cookies()
     const token = cookieStore.get(AUTH_COOKIE_NAME)?.value
     const session = await getJellyfinServerSession(token)
-    if (!session) {
-      const clientIp = getTrustedClientIp(requestHeaders)
-      if (await isClientTemporarilyBlocked(clientIp) || await recordFailedAccess(clientIp)) redirect('/errors/429')
-      redirect(`/login?next=${encodeURIComponent(pathname)}`)
-    }
+    if (!session) redirect(`/login?next=${encodeURIComponent(pathname)}`)
   }
 
   if (siteStatus.mode === 'not_found' && !isAdminPath && !isPublicRoute) notFound()
