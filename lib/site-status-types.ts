@@ -5,6 +5,8 @@ export const SITE_STATUS_MODES = [
   "updating",
   "closed",
   "permanently_closed",
+  "safe_development",
+  "safe_maintenance",
 ] as const
 
 export type SiteStatusMode = (typeof SITE_STATUS_MODES)[number]
@@ -47,6 +49,14 @@ export const SITE_STATUS_COPY: Record<SiteStatusMode, { title: string; message: 
   permanently_closed: {
     title: "Site définitivement fermé",
     message: "Ce site n’est désormais plus disponible.",
+  },
+  safe_development: {
+    title: "Mode sans échec — diagnostic",
+    message: "Le site est en mode de diagnostic limité. Les contrôles d’administration restent protégés.",
+  },
+  safe_maintenance: {
+    title: "Mode sans échec — maintenance",
+    message: "Le site est temporairement en maintenance. L’équipe peut rétablir le fonctionnement normal depuis la console de récupération.",
   },
 }
 

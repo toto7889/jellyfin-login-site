@@ -19,18 +19,21 @@ const statusPreviewPaths = new Set([
   "/mise-a-jour",
   "/site-ferme",
   "/fermeture-definitive",
+  "/recovery",
+  "/dem/sansechech/site",
 ])
 
 export function SiteStatusBoundary({ initialStatus, children }: { initialStatus: SiteStatus; children: React.ReactNode }) {
   const pathname = usePathname()
+  const normalizedPathname = pathname?.replace(/^\/(fr|be|de|en|ru)(?=\/|$)/, "") || "/"
   const { data } = useSWR<SiteStatus>(SITE_STATUS_API_PATH, fetchSiteStatus, {
     fallbackData: initialStatus,
     refreshInterval: 15_000,
     revalidateOnFocus: true,
   })
-  const isAdmin = pathname === "/admin" || pathname?.startsWith("/admin/")
-  const isStatusPreview = pathname ? statusPreviewPaths.has(pathname) : false
-  const isLoginOrError = pathname === "/login" || pathname?.startsWith("/errors/")
+  const isAdmin = normalizedPathname === "/admin" || normalizedPathname.startsWith("/admin/")
+  const isStatusPreview = statusPreviewPaths.has(normalizedPathname)
+  const isLoginOrError = normalizedPathname === "/login" || normalizedPathname.startsWith("/errors/")
 
   if (!isAdmin && !isStatusPreview && !isLoginOrError && data && data.mode !== "online") {
     return <SiteStatusScreen status={data} />

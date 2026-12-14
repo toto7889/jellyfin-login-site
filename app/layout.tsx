@@ -52,7 +52,11 @@ export default async function RootLayout({
   const statusPreviewPaths = ['/404', '/maintenance', '/mise-a-jour', '/site-ferme', '/fermeture-definitive', '/unavailable', '/film-attente']
   const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
   const languageSelectionPaths = ['/change-langue', '/mobile/langue/page', '/ordi/lange/page', '/ordi/langue/page', '/tablette/langue/page', '/tabllete/langue/page']
-  const isPublicRoute = languageSelectionPaths.includes(pathname) || pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+  const recoveryPaths = ['/recovery', '/dem/sansechech/site']
+  const isSafeMode = siteStatus.mode === 'safe_development' || siteStatus.mode === 'safe_maintenance'
+  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+
+  if (isSafeMode && pathname !== '/dem/sansechech/site' && pathname !== '/recovery' && !isAdminPath) redirect('/dem/sansechech/site')
   const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification', '/verif-ip-sec']
   const isProtectedRoute = pathname === '/' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
@@ -75,15 +79,15 @@ export default async function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} bg-background`}
     >
       <body className="font-sans antialiased">
-        <SiteStatusBoundary initialStatus={siteStatus}>
-          <LocaleProvider initialRegion={region} initialLanguage={language} detectedRegion={detectedRegion} hasDetectedRegion={hasDetectedRegion}>
+        <LocaleProvider initialRegion={region} initialLanguage={language} detectedRegion={detectedRegion} hasDetectedRegion={hasDetectedRegion}>
+          <SiteStatusBoundary initialStatus={siteStatus}>
             <JellyfinProvider>
               {children}
               <SecurityConnectionAlert />
               <DeploymentUpdateNotice initialVersion={process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID ?? 'development'} />
             </JellyfinProvider>
-          </LocaleProvider>
-        </SiteStatusBoundary>
+          </SiteStatusBoundary>
+        </LocaleProvider>
         <OfflineSupport />
         <SitePerformanceAlert />
         {process.env.NODE_ENV === 'production' && <Analytics />}

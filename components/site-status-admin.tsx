@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import useSWR, { useSWRConfig } from "swr"
-import { AlertTriangle, Check, CircleAlert, CircleCheck, Clock3, LockKeyhole, RefreshCw, ShieldCheck, Wrench } from "lucide-react"
+import { AlertTriangle, Check, CircleAlert, CircleCheck, Clock3, LockKeyhole, RefreshCw, ShieldCheck, Terminal, Wrench } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { SITE_STATUS_API_PATH } from "@/components/site-status-boundary"
 import { isJellyfinAdministrator } from "@/lib/jellyfin"
@@ -16,6 +16,8 @@ const statusOptions: Array<{ mode: SiteStatusMode; label: string; detail: string
   { mode: "updating", label: "Mise à jour", detail: "Afficher une page pendant le déploiement d’une mise à jour.", href: "/mise-a-jour", icon: RefreshCw },
   { mode: "closed", label: "Fermeture temporaire", detail: "Annoncer une fermeture provisoire du site.", href: "/site-ferme", icon: Clock3 },
   { mode: "permanently_closed", label: "Fermeture définitive", detail: "Annoncer que le site ne rouvrira pas.", href: "/fermeture-definitive", icon: LockKeyhole },
+  { mode: "safe_development", label: "Mode sans échec · diagnostic", detail: "Isoler le site sur l’écran de récupération et garder les fonctions d’administration protégées.", href: "/dem/sansechech/site", icon: Terminal },
+  { mode: "safe_maintenance", label: "Mode sans échec · maintenance", detail: "Diriger les visites vers l’écran de maintenance et de récupération.", href: "/dem/sansechech/site", icon: Wrench },
 ]
 
 async function fetchSiteStatus(url: string): Promise<SiteStatus> {
