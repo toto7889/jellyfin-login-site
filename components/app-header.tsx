@@ -49,6 +49,16 @@ function AppHeaderContent() {
     setLoggingOut(true)
     window.setTimeout(() => { void logout().finally(() => router.push("/login")) }, 700)
   }
+  function openDeviceLanguagePage(event: React.MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault()
+    setMenuOpen(false)
+    const languagePage = window.matchMedia("(max-width: 767px)").matches
+      ? "/mobile/langue/page"
+      : window.matchMedia("(max-width: 1023px)").matches
+        ? "/tablette/langue/page"
+        : "/ordi/lange/page"
+    router.push(languagePage)
+  }
 
   return (
     <>
@@ -81,7 +91,7 @@ function AppHeaderContent() {
               {menuOpen && (
                 <div role="menu" className="absolute right-0 top-12 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto rounded-xl border border-white/10 bg-[#191919] p-2 shadow-2xl animate-in fade-in slide-in-from-top-2">
                   <p className="px-3 py-2 text-sm font-semibold text-white">{session?.userName}</p>
-                  <Link role="menuitem" href="/change-langue" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Languages className="size-4" /> {t("language")}</Link>
+                  <Link role="menuitem" href="/change-langue" onClick={openDeviceLanguagePage} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Languages className="size-4" /> {t("language")}</Link>
                   <div className="px-3 py-2"><LanguageSwitcher /></div>
                   <div className="my-1 border-t border-white/10" />
                   <Link role="menuitem" href="/resume" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Clock3 className="size-4" /> {t("resume")}</Link>

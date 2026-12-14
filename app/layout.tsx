@@ -51,7 +51,8 @@ export default async function RootLayout({
   const siteFeatures = await getSiteFeatures()
   const statusPreviewPaths = ['/404', '/maintenance', '/mise-a-jour', '/site-ferme', '/fermeture-definitive', '/unavailable', '/film-attente']
   const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
-  const isPublicRoute = pathname === '/change-langue' || pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+  const languageSelectionPaths = ['/change-langue', '/mobile/langue/page', '/ordi/lange/page', '/ordi/langue/page', '/tablette/langue/page', '/tabllete/langue/page']
+  const isPublicRoute = languageSelectionPaths.includes(pathname) || pathname === '/login' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
   const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification', '/verif-ip-sec']
   const isProtectedRoute = pathname === '/' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
