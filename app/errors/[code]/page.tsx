@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { AppHeader } from "@/components/app-header"
+import { UnauthorizedErrorView } from "@/components/unauthorized-error-view"
 import { ArrowLeft, CircleAlert } from "lucide-react"
 
 const statuses: Record<string, { title: string; message: string }> = {
-  "401": { title: "Authentification requise", message: "Connectez-vous pour accéder à cette ressource." },
   "403": { title: "Accès refusé", message: "Votre compte ne dispose pas des autorisations nécessaires." },
   "429": { title: "Accès temporairement limité", message: "Trop de tentatives non autorisées ont été détectées depuis cette adresse. Réessayez dans 15 minutes." },
   "404": { title: "Page introuvable", message: "Cette page n’existe pas ou a été déplacée." },
@@ -15,6 +15,8 @@ const statuses: Record<string, { title: string; message: string }> = {
 
 export default async function StatusPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params
+  if (code === "401") return <UnauthorizedErrorView />
+
   const status = statuses[code]
   if (!status) notFound()
   const isLoginError = code === "401" || code === "429"

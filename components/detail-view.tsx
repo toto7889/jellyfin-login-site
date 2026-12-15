@@ -7,6 +7,7 @@ import { ArrowDown, Check, ChevronRight, Clock3, Film, Heart, Loader2, Play, Sha
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { useLocale } from "@/components/locale-provider"
 import { VideoPlayer } from "@/components/video-player"
+import { MovieAvailability } from "@/components/movie-availability"
 import { Button } from "@/components/ui/button"
 import {
   backdropImage,
@@ -21,10 +22,10 @@ import {
   type JellyfinSession,
 } from "@/lib/jellyfin"
 
-export function DetailView({ itemId }: { itemId: string }) {
+export function DetailView({ itemId, cinemaConfigured }: { itemId: string; cinemaConfigured: boolean }) {
   const { session } = useJellyfin()
   if (!session) return null
-  return <DetailContent session={session} itemId={itemId} />
+  return <DetailContent session={session} itemId={itemId} cinemaConfigured={cinemaConfigured} />
 }
 
 type PlayTarget = {
@@ -42,9 +43,11 @@ type PlayTarget = {
 function DetailContent({
   session,
   itemId,
+  cinemaConfigured,
 }: {
   session: JellyfinSession
   itemId: string
+  cinemaConfigured: boolean
 }) {
   const { preferences, toggleFavorite } = useJellyfin()
   const { language, t } = useLocale()
@@ -223,6 +226,8 @@ function DetailContent({
       </section>
 
       <main className="relative z-10 mx-auto max-w-[1500px] px-5 sm:px-10">
+        {item.Type === "Movie" ? <MovieAvailability mediaType="movie" tmdbId={item.ProviderIds?.Tmdb} title={item.Name} year={item.ProductionYear} cinemaConfigured={cinemaConfigured} /> : null}
+
         <div className="grid gap-10 border-b border-white/10 py-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           <section aria-labelledby="synopsis-title">
             <div className="mb-4 flex items-center gap-3"><span className="h-6 w-1 rounded-full bg-[#f2bb55]" /><h2 id="synopsis-title" className="text-xl font-bold tracking-tight">{t("aboutTitle")}</h2></div>
@@ -258,6 +263,7 @@ function DetailContent({
           previewDurationSeconds={cachedPlayback.previewDurationSeconds}
           isSeriesEpisode={isSeries && !cachedPlayback.previewMode}
           isOpen={Boolean(playing)}
+          returnHref={`/item/${encodeURIComponent(itemId)}`}
           onClose={() => setPlaying(null)}
         />
       ) : null}

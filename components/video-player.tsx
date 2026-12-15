@@ -7,14 +7,16 @@ import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { useSWRConfig } from "swr"
 import { createPortal } from "react-dom"
 import Hls from "hls.js"
-import { closeLiveTvStream, directStreamUrl, getLiveTvStreamUrl, getPlaybackInfo, getTrickplayManifest, reportProgress, streamUrl, type JellyfinMediaStream, type JellyfinSession, type JellyfinTrickplayInfo } from "@/lib/jellyfin"
+import { closeLiveTvStream, directStreamUrl, getLiveTvStreamUrl, getPlaybackInfo, getTrickplayManifest, getTrickplayTile, reportPlaybackCapabilities, reportPlaybackStarted, reportPlaybackStopped, reportProgress, streamUrl, subtitleStreamUrl, type JellyfinMediaStream, type JellyfinSession, type JellyfinTrickplayInfo } from "@/lib/jellyfin"
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { useLocale } from "@/components/locale-provider"
 import { configureSpatialAudioMode, isImmersiveVRSupported, startImmersiveCinema, type SpatialAudioMode } from "@/lib/immersive-cinema"
 
-type Props = { session: JellyfinSession; itemId: string; title: string; subtitle?: string; language?: string; backdropUrl?: string | null; startPositionTicks?: number; durationTicks?: number; isLive?: boolean; isSeriesEpisode?: boolean; previewMode?: boolean; previewDurationSeconds?: number; isOpen?: boolean; onClose: () => void }
+type Props = { session: JellyfinSession; itemId: string; title: string; subtitle?: string; language?: string; backdropUrl?: string | null; startPositionTicks?: number; durationTicks?: number; isLive?: boolean; isSeriesEpisode?: boolean; previewMode?: boolean; previewDurationSeconds?: number; isOpen?: boolean; returnHref?: string; onClose: () => void }
 
-export function VideoPlayer({ session, itemId, title, subtitle, language, backdropUrl, startPositionTicks, durationTicks, isLive = false, isSeriesEpisode = false, previewMode = false, previewDurationSeconds, isOpen = true, onClose }: Props) {
+const TEXT_SUBTITLE_CODECS = new Set(["ass", "ssa", "subrip", "srt", "webvtt", "vtt", "mov_text", "ttml"])
+
+export function VideoPlayer({ session, itemId, title, subtitle, language, backdropUrl, startPositionTicks, durationTicks, isLive = false, isSeriesEpisode = false, previewMode = false, previewDurationSeconds, isOpen = true, returnHref = `/item/${encodeURIComponent(itemId)}`, onClose }: Props) {
   const { preferences, serverHealth } = useJellyfin()
   const { language: interfaceLanguage, t } = useLocale()
   const { mutate } = useSWRConfig()
@@ -23,6 +25,8 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   const [idleSeconds, setIdleSeconds] = useState(0)
   const [securityNotice, setSecurityNotice] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const subtitleTrackRef = useRef<HTMLTrackElement>(null)
+  const subtitlePreferenceChosen = useRef(false)
   const shellRef = useRef<HTMLDivElement>(null)
   const hideTimer = useRef<number | null>(null)
   const [ready, setReady] = useState(false)
@@ -47,6 +51,7 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   const previewActiveRef = useRef(previewMode)
   const previewLimitReachedRef = useRef(false)
   const onCloseRef = useRef(onClose)
+  const stopPlaybackRef = useRef<() => void>(() => {})
   previewActiveRef.current = previewActive
   onCloseRef.current = onClose
   const [logs, setLogs] = useState<string[]>([])
@@ -65,13 +70,15 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   const [mediaStreams, setMediaStreams] = useState<JellyfinMediaStream[]>([])
   const [audioIndex, setAudioIndex] = useState<number | undefined>()
   const [subtitleIndex, setSubtitleIndex] = useState<number | null>(null)
+  const [playbackMediaSourceId, setPlaybackMediaSourceId] = useState<string | null>(null)
   const [quality, setQuality] = useState("auto")
   const [batteryPercent, setBatteryPercent] = useState<number | null>(null)
   const [batteryCharging, setBatteryCharging] = useState<boolean | null>(null)
   const [showBatteryWarning, setShowBatteryWarning] = useState(false)
   const [showExitConfirmation, setShowExitConfirmation] = useState(false)
-  const [exitDestination, setExitDestination] = useState("/")
+  const [exitDestination, setExitDestination] = useState(returnHref)
   const [trickplayInfo, setTrickplayInfo] = useState<JellyfinTrickplayInfo | null>(null)
+  const [trickplayTileObjectUrl, setTrickplayTileObjectUrl] = useState<string | null>(null)
   const [hoverSeekTime, setHoverSeekTime] = useState<number | null>(null)
   const [seekFeedback, setSeekFeedback] = useState<string | null>(null)
   const [portalReady, setPortalReady] = useState(false)
@@ -112,6 +119,10 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
     playbackIdentity.current = { itemId, previewMode }
     previewActiveRef.current = previewMode
     previewLimitReachedRef.current = false
+    subtitlePreferenceChosen.current = false
+    setSubtitleIndex(null)
+    setPlaybackMediaSourceId(null)
+    setMediaStreams([])
     setPreviewActive(previewMode)
     setPreviewLimitReached(false)
     setProgress(startPositionTicks ? startPositionTicks / 10_000_000 : 0)
@@ -165,8 +176,9 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   }, [networkDecision, networkProfile, previewMode, serverHealth])
 
   function revealControls() { setControls(true); if (hideTimer.current) window.clearTimeout(hideTimer.current); hideTimer.current = window.setTimeout(() => { if (playing) setControls(false) }, 2800) }
-  function requestExit(destination = "/") { setExitDestination(destination); setShowExitConfirmation(true); revealControls() }
-  function confirmExit() { setShowExitConfirmation(false); router.push(exitDestination); onClose() }
+  function requestExit(destination = returnHref) { setExitDestination(destination); setShowExitConfirmation(true); revealControls() }
+  function confirmExit() { stopPlaybackRef.current(); setShowExitConfirmation(false); router.push(exitDestination); onClose() }
+  function exitCinemaMode() { setTvMode(false); if (document.fullscreenElement) void document.exitFullscreen(); revealControls() }
   function togglePlay() { const video = videoRef.current; if (!video) return; if (video.paused) { if (batteryGate.current.blocked) { setShowBatteryWarning(true); return } void video.play() } else video.pause(); revealControls() }
   function enterImmersiveCinema() {
     const video = videoRef.current
@@ -256,7 +268,7 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
       if (!video) return
       if (event.data?.type === "play") { if (batteryGate.current.blocked) setShowBatteryWarning(true); else void video.play() }
       if (event.data?.type === "pause") video.pause()
-      if (event.data?.type === "stop") { setExitDestination("/"); setShowExitConfirmation(true) }
+      if (event.data?.type === "stop") { setExitDestination(returnHref); setShowExitConfirmation(true) }
       if (event.data?.type === "seek") video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + event.data.seconds))
     }
     return () => channel.close()
@@ -272,12 +284,15 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
       if (event.key === "ArrowUp") { video.volume = Math.min(1, video.volume + 0.1); setMuted(false) }
       if (event.key === "ArrowDown") { video.volume = Math.max(0, video.volume - 0.1); setMuted(video.volume === 0) }
       if (event.key === " " || event.key === "Enter") togglePlay()
-      if (event.key === "Escape") { setExitDestination("/"); setShowExitConfirmation(true) }
+      if (event.key === "Escape") {
+        if (tvMode) exitCinemaMode()
+        else { setExitDestination("/"); setShowExitConfirmation(true) }
+      }
       revealControls()
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, tvMode])
 
   useEffect(() => {
     if (!isOpen || !tvMode) return
@@ -411,7 +426,21 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
     let liveStreamUrl: string | null = null
     let hlsInstance: Hls | null = null
     let playbackInfo: Awaited<ReturnType<typeof getPlaybackInfo>> | null = null
+    let playbackReported = false
+    let playbackStopped = false
+    let playbackReportQueue: Promise<void> = Promise.resolve()
+    const reportStopped = (playedToCompletion = false) => {
+      if (!playbackReported || playbackStopped) return
+      playbackStopped = true
+      const positionTicks = video.currentTime * 10_000_000
+      const playSessionId = playbackInfo?.PlaySessionId
+      const mediaSourceId = playbackInfo?.MediaSources?.find((source) => source.Id)?.Id
+      playbackReportQueue = playbackReportQueue.then(() => reportPlaybackStopped(session, itemId, positionTicks, playSessionId, mediaSourceId, playedToCompletion))
+    }
+    stopPlaybackRef.current = reportStopped
+    const onPageHide = () => reportStopped()
     let compatibilityFallbackStarted = false
+    let subtitleNeedsBurnIn = false
     const selectedQuality = quality === "480p" ? { maxStreamingBitrate: 1_800_000, maxWidth: 854, maxHeight: 480 } : quality === "720p" ? { maxStreamingBitrate: 5_000_000, maxWidth: 1280, maxHeight: 720 } : quality === "1080p" ? { maxStreamingBitrate: 10_000_000, maxWidth: 1920, maxHeight: 1080 } : { maxStreamingBitrate: 20_000_000 }
     const playbackSource = () => playbackInfo?.MediaSources?.find((source) => source.Id) ?? playbackInfo?.MediaSources?.[0]
     const startCompatibilityFallback = async () => {
@@ -424,7 +453,7 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
       video.removeAttribute("src")
       video.load()
       const source = playbackSource()
-      const transcodedUrl = streamUrl(session, itemId, { ...selectedQuality, mediaSourceId: source?.Id, playSessionId: playbackInfo?.PlaySessionId, audioStreamIndex: audioIndex, subtitleStreamIndex: subtitleIndex })
+      const transcodedUrl = streamUrl(session, itemId, { ...selectedQuality, mediaSourceId: source?.Id, playSessionId: playbackInfo?.PlaySessionId, transcodingUrl: source?.TranscodingUrl, audioStreamIndex: audioIndex, subtitleStreamIndex: subtitleNeedsBurnIn ? subtitleIndex : null })
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = transcodedUrl
         video.load()
@@ -454,10 +483,13 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
     }
     const onWaiting = () => { if (video.currentTime > 0 || playing) setIsBuffering(true) }
     const onPlaying = () => setIsBuffering(false)
-    const onPlay = () => { if (batteryGate.current.blocked) { video.pause(); setShowBatteryWarning(true); return } setIsBuffering(false); setPlaying(true); setIdleSeconds(0); setSecurityNotice(false); syncResumePosition(false); if (!previewActiveRef.current) { const params = new URLSearchParams({ status: "encours", lang: language || "auto", percentage: duration ? String(Math.round((video.currentTime / duration) * 100)) : "0" }); window.history.replaceState(null, "", `/lecteur/item/${itemId}/play?${params.toString()}`) } revealControls() }
+    const onPlay = () => { if (batteryGate.current.blocked) { video.pause(); setShowBatteryWarning(true); return } setIsBuffering(false); setPlaying(true); setIdleSeconds(0); setSecurityNotice(false); if (playbackStopped) { playbackStopped = false; playbackReported = false } if (!previewActiveRef.current && !playbackReported) { playbackReported = true; const positionTicks = video.currentTime * 10_000_000; playbackReportQueue = playbackReportQueue.then(() => reportPlaybackStarted(session, itemId, positionTicks, playbackInfo?.PlaySessionId)) } syncResumePosition(false); if (!previewActiveRef.current) { const params = new URLSearchParams({ status: "encours", lang: language || "auto", percentage: duration ? String(Math.round((video.currentTime / duration) * 100)) : "0" }); window.history.replaceState(null, "", `/lecteur/item/${itemId}/play?${params.toString()}`) } revealControls() }
+    const onEnded = () => reportStopped(true)
     const syncResumePosition = (paused: boolean) => {
       if (previewActiveRef.current || isLive || !Number.isFinite(video.currentTime) || (paused && video.currentTime <= 0)) return
-      void reportProgress(session, itemId, video.currentTime * 10_000_000, paused).finally(() => {
+      const positionTicks = video.currentTime * 10_000_000
+      playbackReportQueue = playbackReportQueue.then(() => reportProgress(session, itemId, positionTicks, paused))
+      void playbackReportQueue.finally(() => {
         void mutate(["home", session.userId])
         void mutate(["resume", session.userId])
       })
@@ -487,7 +519,41 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
       if (!isLive && !compatibilityFallbackStarted) void startCompatibilityFallback()
       else setError("Le format n’est pas lisible par le navigateur ou le serveur Jellyfin.")
     }
-    video.addEventListener("canplay", onReady); video.addEventListener("playing", onPlaying); video.addEventListener("waiting", onWaiting); video.addEventListener("stalled", onWaiting); video.addEventListener("playing", onPlay); video.addEventListener("pause", onPause); video.addEventListener("timeupdate", onTime); video.addEventListener("durationchange", onTime); video.addEventListener("error", onError)
+    const socketProtocol = session.serverUrl.startsWith("https:") ? "wss:" : "ws:"
+    const socketUrl = new URL(session.serverUrl)
+    socketUrl.protocol = socketProtocol
+    socketUrl.pathname = `${socketUrl.pathname.replace(/\/+$/, "")}/socket`
+    socketUrl.search = ""
+    socketUrl.searchParams.set("api_key", session.accessToken)
+    socketUrl.searchParams.set("deviceId", session.deviceId)
+    const jellyfinSocket = new WebSocket(socketUrl.toString())
+    jellyfinSocket.addEventListener("open", () => {
+      void reportPlaybackCapabilities(session)
+      jellyfinSocket.send(JSON.stringify({ MessageType: "SessionsStart", Data: "10000" }))
+    })
+    jellyfinSocket.addEventListener("message", (event) => {
+      try {
+        const message = JSON.parse(String(event.data)) as { MessageType?: string; Data?: { Name?: string; Command?: string; Arguments?: Record<string, string> } }
+        if (message.MessageType !== "GeneralCommand" || !message.Data) return
+        const command = message.Data.Name ?? message.Data.Command
+        const args = message.Data.Arguments ?? {}
+        if (command === "Play") void video.play().catch(() => undefined)
+        else if (command === "Pause") video.pause()
+        else if (command === "PlayPause") {
+          if (video.paused) void video.play().catch(() => undefined)
+          else video.pause()
+        } else if (command === "Stop") {
+          video.pause()
+          reportStopped()
+        } else if (command === "Seek") {
+          const ticks = Number(args.SeekPositionTicks ?? args.seekPositionTicks ?? args.PositionTicks)
+          if (Number.isFinite(ticks)) video.currentTime = Math.max(0, ticks / 10_000_000)
+        }
+      } catch {
+        // Ignore malformed server messages and keep playback connected.
+      }
+    })
+    video.addEventListener("canplay", onReady); video.addEventListener("playing", onPlaying); video.addEventListener("waiting", onWaiting); video.addEventListener("stalled", onWaiting); video.addEventListener("playing", onPlay); video.addEventListener("pause", onPause); video.addEventListener("ended", onEnded); video.addEventListener("timeupdate", onTime); video.addEventListener("durationchange", onTime); video.addEventListener("error", onError); window.addEventListener("pagehide", onPageHide)
     void (async () => {
       try {
         if (!isLive) {
@@ -499,15 +565,26 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
           }
           if (cancelled) return
           const source = playbackSource()
-          setMediaStreams(source?.MediaStreams ?? [])
+          const availableStreams = source?.MediaStreams ?? []
+          setMediaStreams(availableStreams)
+          setPlaybackMediaSourceId(source?.Id ?? null)
+          const selectedSubtitle = availableStreams.find((track) => track.Type === "Subtitle" && track.Index === subtitleIndex)
+          subtitleNeedsBurnIn = Boolean(selectedSubtitle && !TEXT_SUBTITLE_CODECS.has(selectedSubtitle.Codec?.toLowerCase() ?? ""))
+          if (!subtitlePreferenceChosen.current) {
+            const defaultSubtitle = availableStreams.find((track) => track.Type === "Subtitle" && (track.IsDefault || track.IsForced))
+            if (defaultSubtitle) {
+              subtitlePreferenceChosen.current = true
+              setSubtitleIndex(defaultSubtitle.Index)
+            }
+          }
           video.preload = "auto"
-          if (source && !source.SupportsDirectPlay && !source.SupportsDirectStream && source.SupportsTranscoding) {
+          if (source?.SupportsTranscoding && ((!source.SupportsDirectPlay && !source.SupportsDirectStream) || subtitleNeedsBurnIn)) {
             log("Jellyfin recommande le transcodage pour ce média")
             void startCompatibilityFallback()
             return
           }
           log(source?.SupportsDirectPlay || source?.SupportsDirectStream ? "Lecture directe autorisée par Jellyfin" : "Tentative de lecture directe")
-          video.src = directStreamUrl(session, itemId, { ...selectedQuality, mediaSourceId: source?.Id, playSessionId: playbackInfo?.PlaySessionId, audioStreamIndex: audioIndex, subtitleStreamIndex: subtitleIndex })
+          video.src = directStreamUrl(session, itemId, { ...selectedQuality, mediaSourceId: source?.Id, playSessionId: playbackInfo?.PlaySessionId, audioStreamIndex: audioIndex, subtitleStreamIndex: subtitleNeedsBurnIn ? subtitleIndex : null })
           video.load()
           return
         }
@@ -524,7 +601,7 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
             video.src = streamUrl
             video.load()
           } else if (Hls.isSupported()) {
-            hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, maxBufferLength: 12, backBufferLength: 20 })
+            hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true, maxBufferLength: 6, backBufferLength: 4, maxLoadingDelay: 3 })
             hlsInstance.on(Hls.Events.ERROR, (_event, data) => {
               if (data.fatal) {
                 setReady(false)
@@ -544,8 +621,8 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
         setError(streamError instanceof Error ? streamError.message : "Impossible d’ouvrir ce flux Jellyfin.")
       }
     })()
-    const interval = window.setInterval(() => { if (!previewActiveRef.current && !video.paused && video.currentTime > 0) void reportProgress(session, itemId, video.currentTime * 10_000_000) }, 10000)
-    return () => { syncResumePosition(video.paused); cancelled = true; hlsInstance?.destroy(); if (isLive && liveStreamUrl) void closeLiveTvStream(session, liveStreamUrl).catch(() => undefined); window.clearInterval(interval); if (hideTimer.current) window.clearTimeout(hideTimer.current); if (seekFeedbackTimer.current) window.clearTimeout(seekFeedbackTimer.current); ["canplay", "playing", "waiting", "stalled", "pause", "timeupdate", "durationchange", "error"].forEach((event) => video.removeEventListener(event, event === "canplay" ? onReady : event === "playing" ? onPlay : event === "waiting" || event === "stalled" ? onWaiting : event === "pause" ? onPause : event === "timeupdate" || event === "durationchange" ? onTime : onError)); video.removeEventListener("playing", onPlaying); video.removeAttribute("src"); video.load() }
+    const interval = window.setInterval(() => { if (!previewActiveRef.current && !playbackStopped && !video.paused && video.currentTime > 0) { const positionTicks = video.currentTime * 10_000_000; playbackReportQueue = playbackReportQueue.then(() => reportProgress(session, itemId, positionTicks)) } }, 10000)
+    return () => { if (playbackReported) reportStopped(); else syncResumePosition(video.paused); if (stopPlaybackRef.current === reportStopped) stopPlaybackRef.current = () => {}; cancelled = true; jellyfinSocket.close(); hlsInstance?.destroy(); if (isLive && liveStreamUrl) void closeLiveTvStream(session, liveStreamUrl).catch(() => undefined); window.clearInterval(interval); if (hideTimer.current) window.clearTimeout(hideTimer.current); if (seekFeedbackTimer.current) window.clearTimeout(seekFeedbackTimer.current); window.removeEventListener("pagehide", onPageHide); ["canplay", "playing", "waiting", "stalled", "pause", "timeupdate", "durationchange", "error", "ended"].forEach((event) => video.removeEventListener(event, event === "canplay" ? onReady : event === "playing" ? onPlay : event === "waiting" || event === "stalled" ? onWaiting : event === "pause" ? onPause : event === "timeupdate" || event === "durationchange" ? onTime : event === "ended" ? onEnded : onError)); video.removeEventListener("playing", onPlaying); video.removeAttribute("src"); video.load() }
   }, [session, itemId, startPositionTicks, durationTicks, retryNonce, isLive, audioIndex, subtitleIndex, quality, portalReady, networkDecision])
 
   const hoverThumbnailIndex = trickplayInfo && hoverSeekTime != null
@@ -555,9 +632,37 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   const trickplayTileIndex = hoverThumbnailIndex != null && trickplayCapacity ? Math.floor(hoverThumbnailIndex / trickplayCapacity) : 0
   const trickplayLocalIndex = hoverThumbnailIndex != null && trickplayCapacity ? hoverThumbnailIndex % trickplayCapacity : 0
   const trickplayScale = trickplayInfo ? 256 / trickplayInfo.Width : 1
-  const trickplayUrl = trickplayInfo
-    ? `${session.serverUrl}/Videos/${encodeURIComponent(itemId)}/Trickplay/${trickplayInfo.Width}/${trickplayTileIndex}.jpg?api_key=${encodeURIComponent(session.accessToken)}`
-    : ""
+  const activeSubtitleTrack = mediaStreams.find((track) => track.Type === "Subtitle" && track.Index === subtitleIndex)
+  const activeSubtitleUrl = activeSubtitleTrack && playbackMediaSourceId && TEXT_SUBTITLE_CODECS.has(activeSubtitleTrack.Codec?.toLowerCase() ?? "")
+    ? subtitleStreamUrl(session, itemId, playbackMediaSourceId, activeSubtitleTrack.Index)
+    : null
+
+  useEffect(() => {
+    const textTrack = subtitleTrackRef.current?.track
+    if (textTrack) textTrack.mode = activeSubtitleUrl ? "showing" : "disabled"
+  }, [activeSubtitleUrl])
+
+  useEffect(() => {
+    if (previewMode || !trickplayInfo || hoverThumbnailIndex == null) {
+      setTrickplayTileObjectUrl(null)
+      return
+    }
+    const controller = new AbortController()
+    let objectUrl: string | null = null
+    setTrickplayTileObjectUrl(null)
+    void getTrickplayTile(session, itemId, trickplayInfo.Width, trickplayTileIndex, controller.signal)
+      .then((image) => {
+        if (controller.signal.aborted) return
+        objectUrl = URL.createObjectURL(image)
+        setTrickplayTileObjectUrl(objectUrl)
+      })
+      .catch(() => { if (!controller.signal.aborted) setTrickplayTileObjectUrl(null) })
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [session, itemId, previewMode, trickplayInfo, hoverThumbnailIndex == null ? null : trickplayTileIndex])
+
   const batteryNotice = batteryPercent != null && batteryPercent < 25 && (batteryCharging || batteryRequires25.current)
     ? "Veuillez attendre que la batterie atteigne 25 % avant de relancer la lecture. Le lecteur reprendra automatiquement si le film était déjà en cours."
     : "La lecture est bloquée à 10 % ou moins. Branchez votre appareil et attendez 25 % pour reprendre."
@@ -569,7 +674,9 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
     {vrMessage && !vrActive ? <p role="status" aria-live="polite" className="absolute right-5 top-20 z-30 max-w-sm rounded-xl border border-white/15 bg-black/85 px-4 py-3 text-sm text-white/80 shadow-xl">{vrMessage}</p> : null}
     {showPages ? <nav aria-label="Navigation principale" className="absolute right-5 top-20 z-40 grid w-56 gap-1 rounded-2xl border border-white/15 bg-[#111]/95 p-2 shadow-2xl backdrop-blur-xl">{[{ href: "/", label: "Accueil", icon: <Home className="size-4" /> }, { href: "/tv", label: "Hub TV", icon: <Tv className="size-4" /> }, { href: "/guide-tv", label: "Guide TV", icon: <Tv className="size-4" /> }, { href: "/search", label: "Recherche", icon: <Search className="size-4" /> }, { href: "/favorites", label: "Favoris", icon: <Heart className="size-4" /> }, { href: "/settings", label: "Paramètres", icon: <Settings2 className="size-4" /> }, { href: "/genres", label: "Genres", icon: <Play className="size-4" /> }, { href: "/cast", label: "Distribution", icon: <Play className="size-4" /> }, { href: "/verification", label: "Vérification", icon: <Settings2 className="size-4" /> }, { href: "/securite", label: "Sécurité", icon: <Settings2 className="size-4" /> }, { href: "/releases", label: "Nouveautés", icon: <Play className="size-4" /> }, { href: "/ip", label: "Mon IP", icon: <Settings2 className="size-4" /> }, { href: "/admin/ip", label: "Administration", icon: <Settings2 className="size-4" /> }].map((page) => <Link key={page.href} href={page.href} onClick={(event) => { event.preventDefault(); requestExit(page.href) }} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/75 transition hover:bg-white/10 hover:text-white">{page.icon}{page.label}</Link>)}</nav> : null}
     <div className="relative flex min-h-0 flex-1 items-center justify-center" onDoubleClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void shellRef.current?.requestFullscreen() }}>
-      <video ref={videoRef} playsInline className={`h-full w-full object-contain transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`} onClick={togglePlay} />
+      <video ref={videoRef} playsInline className={`h-full w-full object-contain transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`} onClick={togglePlay}>
+        {activeSubtitleUrl && activeSubtitleTrack ? <track ref={subtitleTrackRef} kind="subtitles" src={activeSubtitleUrl} srcLang={activeSubtitleTrack.Language || "und"} label={activeSubtitleTrack.DisplayTitle || activeSubtitleTrack.Language || "Sous-titres"} default /> : null}
+      </video>
       {previewLimitReached ? <div role="status" className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 rounded-2xl border border-white/15 bg-black/75 p-5 text-center shadow-2xl backdrop-blur-xl"><p className="text-sm text-white/75">L’aperçu est terminé. Le flux est toujours chargé.</p><button type="button" onClick={continueAfterPreview} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-black transition hover:scale-[1.02]"><Play className="size-4 fill-current" />Continuer sans recharger</button></div> : null}
       {showLogs ? <aside className="absolute right-5 top-20 z-40 w-[min(420px,calc(100%-2.5rem))] rounded-2xl border border-white/15 bg-black/80 p-4 font-mono text-[11px] text-white/75 shadow-2xl backdrop-blur-xl"><div className="mb-3 flex items-center justify-between font-sans text-sm text-white"><span>Diagnostic de lecture</span><button type="button" onClick={() => setShowLogs(false)} aria-label="Fermer les logs">Fermer</button></div><div className="max-h-44 overflow-auto">{logs.length ? logs.map((entry, index) => <p key={`${entry}-${index}`} className="border-b border-white/5 py-1">{entry}</p>) : <p>Aucun événement.</p>}</div></aside> : null}
       {securityNotice && !playing ? <div className="absolute bottom-24 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-amber-200/20 bg-black/70 px-5 py-3 text-center text-sm text-amber-100 backdrop-blur-xl">Lecture en pause. Redirection dans <strong>{Math.max(0, idleLimit - idleSeconds)} s</strong> si aucun film n&apos;est lancé.</div> : null}
@@ -580,12 +687,12 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
     <div className={`absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-5 pb-5 pt-16 transition-opacity duration-300 ${controls && ready ? "opacity-100" : "pointer-events-none opacity-0"}`}>
       <div className="relative">
         <input aria-label="Position dans la vidéo" type="range" min="0" max={fullDuration} step="0.1" value={Math.min(progress, fullDuration)} onChange={(e) => seek(Number(e.target.value))} onPointerMove={(event) => { if (!trickplayInfo || !fullDuration) return; const rect = event.currentTarget.getBoundingClientRect(); const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)); setHoverSeekTime(fraction * fullDuration) }} onPointerLeave={() => setHoverSeekTime(null)} style={{ "--range-progress": `${fullDuration ? Math.min(100, (progress / fullDuration) * 100) : 0}%`, "--range-buffered": `${fullDuration ? Math.min(100, Math.max(progress, bufferedProgress) / fullDuration * 100) : 0}%` } as CSSProperties} className="player-range w-full" />
-        {hoverSeekTime != null && hoverThumbnailIndex != null && trickplayInfo ? <div aria-hidden="true" className="pointer-events-none absolute bottom-8 -translate-x-1/2 overflow-hidden rounded-lg border border-white/20 bg-black shadow-xl" style={{ left: `clamp(128px, ${(hoverSeekTime / fullDuration) * 100}%, calc(100% - 128px))`, width: 256 }}><div className="w-full bg-cover bg-no-repeat" style={{ aspectRatio: `${trickplayInfo.Width} / ${trickplayInfo.Height}`, backgroundImage: `url("${trickplayUrl}")`, backgroundSize: `${trickplayInfo.Width * trickplayInfo.TileWidth * trickplayScale}px ${trickplayInfo.Height * trickplayInfo.TileHeight * trickplayScale}px`, backgroundPosition: `-${(trickplayLocalIndex % trickplayInfo.TileWidth) * trickplayInfo.Width * trickplayScale}px -${Math.floor(trickplayLocalIndex / trickplayInfo.TileWidth) * trickplayInfo.Height * trickplayScale}px` }} /><p className="px-2 py-1 text-center text-[11px] text-white">{formatTime(hoverSeekTime)}</p></div> : null}
+        {hoverSeekTime != null && hoverThumbnailIndex != null && trickplayInfo ? <div aria-hidden="true" className="pointer-events-none absolute bottom-8 -translate-x-1/2 overflow-hidden rounded-lg border border-white/20 bg-black shadow-xl" style={{ left: `clamp(128px, ${(hoverSeekTime / fullDuration) * 100}%, calc(100% - 128px))`, width: 256 }}><div className="w-full bg-cover bg-no-repeat" style={{ aspectRatio: `${trickplayInfo.Width} / ${trickplayInfo.Height}`, backgroundImage: trickplayTileObjectUrl ? `url("${trickplayTileObjectUrl}")` : "none", backgroundSize: `${trickplayInfo.Width * trickplayInfo.TileWidth * trickplayScale}px ${trickplayInfo.Height * trickplayInfo.TileHeight * trickplayScale}px`, backgroundPosition: `-${(trickplayLocalIndex % trickplayInfo.TileWidth) * trickplayInfo.Width * trickplayScale}px -${Math.floor(trickplayLocalIndex / trickplayInfo.TileWidth) * trickplayInfo.Height * trickplayScale}px` }} />{!trickplayTileObjectUrl ? <p className="px-2 py-1 text-center text-[11px] text-white/70">Chargement de l’aperçu…</p> : null}<p className="px-2 py-1 text-center text-[11px] text-white">{formatTime(hoverSeekTime)}</p></div> : null}
       </div>
       {seekFeedback ? <div aria-live="polite" className="pointer-events-none absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 animate-in fade-in zoom-in-90 rounded-full bg-black/65 px-5 py-3 text-lg font-semibold text-white">{seekFeedback}</div> : null}
       {!isLive ? <div className="mt-3 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs text-white/65"><Languages className="size-4" /><span className="sr-only">Langue audio</span><select aria-label="Langue audio" value={audioIndex ?? ""} onChange={(event) => { restartPosition.current = videoRef.current?.currentTime ?? progress; restartWasPlaying.current = !videoRef.current?.paused; setAudioIndex(Number(event.target.value)) }} className="max-w-36 bg-transparent text-white outline-none [&>option]:bg-[#171717]"><option value="">Par défaut</option>{mediaStreams.filter((track) => track.Type === "Audio").map((track) => <option key={track.Index} value={track.Index}>{track.DisplayTitle || track.Language || `Piste ${track.Index + 1}`}</option>)}</select></label>
-        <label className="flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs text-white/65"><Captions className="size-4" /><span className="sr-only">Sous-titres</span><select aria-label="Sous-titres" value={subtitleIndex ?? "off"} onChange={(event) => { restartPosition.current = videoRef.current?.currentTime ?? progress; restartWasPlaying.current = !videoRef.current?.paused; setSubtitleIndex(event.target.value === "off" ? null : Number(event.target.value)) }} className="max-w-36 bg-transparent text-white outline-none [&>option]:bg-[#171717]"><option value="off">Sous-titres désactivés</option>{mediaStreams.filter((track) => track.Type === "Subtitle").map((track) => <option key={track.Index} value={track.Index}>{track.DisplayTitle || track.Language || `Piste ${track.Index + 1}`}</option>)}</select></label>
+        <label className="flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs text-white/65"><Captions className="size-4" /><span className="sr-only">Sous-titres</span><select aria-label="Sous-titres" value={subtitleIndex ?? "off"} onChange={(event) => { restartPosition.current = videoRef.current?.currentTime ?? progress; restartWasPlaying.current = !videoRef.current?.paused; subtitlePreferenceChosen.current = true; setSubtitleIndex(event.target.value === "off" ? null : Number(event.target.value)) }} className="max-w-36 bg-transparent text-white outline-none [&>option]:bg-[#171717]"><option value="off">Sous-titres désactivés</option>{mediaStreams.filter((track) => track.Type === "Subtitle").map((track) => <option key={track.Index} value={track.Index}>{track.DisplayTitle || track.Language || `Piste ${track.Index + 1}`}</option>)}</select></label>
         <label className="flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs text-white/65"><span>Qualité</span><select aria-label="Qualité vidéo" value={quality} onChange={(event) => { restartPosition.current = videoRef.current?.currentTime ?? progress; restartWasPlaying.current = !videoRef.current?.paused; setQuality(event.target.value) }} className="bg-transparent text-white outline-none [&>option]:bg-[#171717]"><option value="auto">Automatique</option><option value="1080p">1080p</option><option value="720p">720p</option><option value="480p">480p</option></select></label>
         {batteryPercent != null ? <span className={`ml-auto flex items-center gap-1 text-xs ${batteryPercent <= 20 ? "text-amber-300" : "text-white/45"}`}><BatteryWarning className="size-4" />{batteryPercent}%</span> : null}
       </div> : null}
