@@ -631,24 +631,37 @@ export async function getLiveTvPrograms(
   session: JellyfinSession,
   channelIds: string[],
   horizonHours = 6,
+  rangeStart = new Date(),
 ): Promise<BaseItem[]> {
   if (!channelIds.length) return []
-  const now = new Date()
-  const end = new Date(now.getTime() + horizonHours * 60 * 60 * 1000)
-  const data = await apiFetch<ItemsResponse>(session, `/LiveTv/Programs`, {
-    method: "POST",
-    body: JSON.stringify({
-      UserId: session.userId,
-      ChannelIds: channelIds,
-      MaxStartDate: end.toISOString(),
-      MinEndDate: now.toISOString(),
-      SortBy: ["StartDate"],
-      EnableImages: true,
-      EnableImageTypes: ["Primary", "Thumb", "Backdrop"],
-      Fields: ["Overview", "Genres", "OfficialRating", "CommunityRating", "ProductionYear", "RunTimeTicks"],
-    }),
-  })
-  return data.Items ?? []
+  const end = new Date(rangeStart.getTime() + horizonHours * 60 * 60 * 1000)
+  const pageSize = 500
+  const programs: BaseItem[] = []
+  let startIndex = 0
+  let total = Number.POSITIVE_INFINITY
+  while (startIndex < total && startIndex < 10_000) {
+    const data = await apiFetch<ItemsResponse>(session, "/LiveTv/Programs", {
+      method: "POST",
+      body: JSON.stringify({
+        UserId: session.userId,
+        ChannelIds: channelIds,
+        MaxStartDate: end.toISOString(),
+        MinEndDate: rangeStart.toISOString(),
+        SortBy: ["StartDate"],
+        StartIndex: startIndex,
+        Limit: pageSize,
+        EnableImages: true,
+        EnableImageTypes: ["Primary", "Thumb", "Backdrop"],
+        Fields: ["Overview", "Genres", "OfficialRating", "CommunityRating", "ProductionYear", "RunTimeTicks"],
+      }),
+    })
+    const page = data.Items ?? []
+    programs.push(...page)
+    total = data.TotalRecordCount || programs.length
+    if (!page.length) break
+    startIndex += page.length
+  }
+  return programs
 }
 
 // ---- Playback ----

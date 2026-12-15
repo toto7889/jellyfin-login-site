@@ -44,7 +44,7 @@ function AppHeaderContent() {
   function onSearch(e: React.FormEvent) {
     e.preventDefault()
     const q = query.trim()
-    if (q) router.push(`/search?q=${encodeURIComponent(q)}`)
+    if (q) router.push(`/search/film/?q=${encodeURIComponent(q)}`)
   }
   function doLogout() {
     setLoggingOut(true)
@@ -69,15 +69,15 @@ function AppHeaderContent() {
             <span className="text-[26px] font-black tracking-[-.08em] text-[#e50914] transition-transform group-hover:scale-110">JFLX</span>
             <span className="hidden text-[10px] font-semibold tracking-[.28em] text-white/45 sm:block">JELLYFIN</span>
           </Link>
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Navigation principale">
-            <Link href="/" className={`rounded-md px-3 py-2 text-sm transition ${pathname === "/" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Home className="mr-1.5 inline size-4" />{t("home")}</Link>
-            <Link href="/tv" className={`rounded-md px-3 py-2 text-sm transition ${pathname === "/tv" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Tv className="mr-1.5 inline size-4" />{t("tv")}</Link>
-            <Link href="/films" aria-current={pathname.startsWith("/films") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/films") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Film className="mr-1.5 inline size-4" />{t("films")}</Link>
-            <Link href="/series" aria-current={pathname.startsWith("/series") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/series") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Clapperboard className="mr-1.5 inline size-4" />{t("series")}</Link>
-            <Link href="/guide-tv" aria-current={pathname.startsWith("/guide-tv") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/guide-tv") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><CalendarDays className="mr-1.5 inline size-4" />{t("guide")}</Link>
-            <Link href="/collections" aria-current={pathname.startsWith("/collections") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/collections") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Layers3 className="mr-1.5 inline size-4" />{t("collections")}</Link>
-            <Link href="/music" aria-current={pathname.startsWith("/music") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/music") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Music2 className="mr-1.5 inline size-4" />{t("music")}</Link>
-            <Link href="/cast" aria-current={pathname.startsWith("/cast") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/cast") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Cast className="mr-1.5 inline size-4" />{t("cast")}</Link>
+          <nav className="no-scrollbar hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex" aria-label="Navigation principale">
+            <Link href="/" className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname === "/" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Home className="mr-1.5 inline size-4" />{t("home")}</Link>
+            <Link href="/tv" className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname === "/tv" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Tv className="mr-1.5 inline size-4" />{t("tv")}</Link>
+            <Link href="/films" aria-current={pathname.startsWith("/films") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/films") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Film className="mr-1.5 inline size-4" />{t("films")}</Link>
+            <Link href="/series" aria-current={pathname.startsWith("/series") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/series") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Clapperboard className="mr-1.5 inline size-4" />{t("series")}</Link>
+            <Link href="/guide-tv" aria-current={pathname.startsWith("/guide-tv") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/guide-tv") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><CalendarDays className="mr-1.5 inline size-4" />{t("guide")}</Link>
+            <Link href="/collections" aria-current={pathname.startsWith("/collections") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/collections") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Layers3 className="mr-1.5 inline size-4" />{t("collections")}</Link>
+            <Link href="/music" aria-current={pathname.startsWith("/music") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/music") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Music2 className="mr-1.5 inline size-4" />{t("music")}</Link>
+            <Link href="/cast" aria-current={pathname.startsWith("/cast") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/cast") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Cast className="mr-1.5 inline size-4" />{t("cast")}</Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <form onSubmit={onSearch} className={`${searchOpen ? "w-[min(45vw,330px)]" : "w-0 md:w-[min(24vw,230px)]"} relative overflow-hidden transition-all duration-300`}>
