@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import Hls from "hls.js"
 import { ArrowUpRight, Loader2, Play, VolumeX } from "lucide-react"
 import { VideoPlayer } from "@/components/video-player"
+import { requestMobileLandscapeFullscreen } from "@/lib/immersive-cinema"
 import {
   backdropImage,
   directStreamUrl,
@@ -41,6 +42,10 @@ export function MediaCard({ item, session, variant = "poster", onPreviewChange }
   const previewVideo = useRef<HTMLVideoElement>(null)
   const previewHls = useRef<Hls | null>(null)
   const previewFallbackAttempted = useRef(false)
+
+  useEffect(() => {
+    setCurrentItem(item)
+  }, [item])
 
   useEffect(() => () => {
     if (hoverTimer.current) window.clearTimeout(hoverTimer.current)
@@ -91,6 +96,7 @@ export function MediaCard({ item, session, variant = "poster", onPreviewChange }
   }
 
   async function openPlayback() {
+    requestMobileLandscapeFullscreen()
     try {
       const target = currentItem.Type === "Series"
         ? await getEpisodes(session, currentItem.Id).then((episodes) => episodes.find((episode) => (episode.UserData?.PlaybackPositionTicks ?? 0) > 0) ?? episodes[0])
@@ -179,7 +185,7 @@ export function MediaCard({ item, session, variant = "poster", onPreviewChange }
         <Link href={`/item/${item.Id}`} className="block truncate text-sm font-medium text-foreground hover:text-primary">{item.Name}</Link>
         {subtitle ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}
       </div>
-      {playerOpen ? <VideoPlayer session={session} itemId={currentItem.Id} title={item.Name} subtitle={currentItem.Type === "Episode" ? currentItem.Name : undefined} backdropUrl={backdropImage(session.serverUrl, item, 1600)} startPositionTicks={currentItem.UserData?.PlaybackPositionTicks ?? 0} language={item.OriginalLanguage ?? item.Language} isSeriesEpisode={currentItem.Type === "Episode"} returnHref={`/item/${encodeURIComponent(item.Id)}`} onClose={() => setPlayerOpen(false)} /> : null}
+      {playerOpen ? <VideoPlayer session={session} itemId={currentItem.Id} title={currentItem.Type === "Episode" ? currentItem.Name : item.Name} subtitle={currentItem.Type === "Episode" ? currentItem.SeriesName ?? item.SeriesName : undefined} backdropUrl={backdropImage(session.serverUrl, item, 1600)} startPositionTicks={currentItem.UserData?.PlaybackPositionTicks ?? 0} language={item.OriginalLanguage ?? item.Language} isSeriesEpisode={currentItem.Type === "Episode"} returnHref={`/item/${encodeURIComponent(item.Id)}`} onClose={() => setPlayerOpen(false)} /> : null}
     </div>
   )
 }

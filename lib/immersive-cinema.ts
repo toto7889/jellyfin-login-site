@@ -6,10 +6,26 @@ type XRSystemHandle = {
   requestSession: (mode: "immersive-vr", options: { optionalFeatures: string[] }) => Promise<XRSessionHandle>
 }
 type XRNavigator = Navigator & { xr?: XRSystemHandle }
-export type SpatialAudioMode = "off" | "normal" | "automatic" | "dynamic" | "autoPan" | "music" | "fourdx" | "immersion"
+export type SpatialAudioMode = "off" | "normal" | "automatic" | "dynamic" | "autoPan" | "orbit" | "music" | "fourdx" | "fiveDx" | "immersion"
 type SpatialAudioRig = { context: AudioContext; panner: PannerNode; analyser: AnalyserNode; leftAnalyser: AnalyserNode; rightAnalyser: AnalyserNode; bass: BiquadFilterNode; presence: BiquadFilterNode; compressor: DynamicsCompressorNode; enabled: boolean; mode: SpatialAudioMode; frame: number }
 
 const audioRigs = new WeakMap<HTMLVideoElement, SpatialAudioRig>()
+
+export function requestMobileLandscapeFullscreen(): void {
+  if (typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches) return
+  const request = document.documentElement.requestFullscreen?.()
+  if (!request) return
+  void request.then(() => {
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (value: "landscape") => Promise<void> }
+    return orientation.lock?.("landscape")
+  }).catch(() => undefined)
+}
+
+export function releaseMobileLandscapeFullscreen(): void {
+  const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void }
+  orientation.unlock?.()
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+}
 
 export async function isImmersiveVRSupported() {
   const xr = (navigator as XRNavigator).xr
@@ -75,13 +91,14 @@ function getSpatialAudioRig(video: HTMLVideoElement): SpatialAudioRig | null {
   }
 }
 
-function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode) {
+function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode, bassBoostDb?: number) {
   const enabled = mode !== "off"
   rig.mode = mode
   rig.enabled = enabled
   rig.panner.panningModel = enabled ? "HRTF" : "equalpower"
-  rig.bass.gain.setTargetAtTime(mode === "music" ? 2 : mode === "fourdx" ? 5 : 0, rig.context.currentTime, 0.08)
-  rig.presence.gain.setTargetAtTime(mode === "music" ? 1.5 : mode === "fourdx" ? 1 : 0, rig.context.currentTime, 0.08)
+  const defaultBass = mode === "music" ? 2 : mode === "fiveDx" ? 8 : mode === "fourdx" ? 5 : 0
+  rig.bass.gain.setTargetAtTime(Math.max(0, Math.min(12, bassBoostDb ?? defaultBass)), rig.context.currentTime, 0.08)
+  rig.presence.gain.setTargetAtTime(mode === "music" ? 1.5 : mode === "fiveDx" || mode === "fourdx" ? 1 : 0, rig.context.currentTime, 0.08)
   rig.compressor.threshold.setTargetAtTime(mode === "immersion" ? -24 : -18, rig.context.currentTime, 0.08)
   rig.compressor.ratio.setTargetAtTime(mode === "immersion" ? 3 : 2.5, rig.context.currentTime, 0.08)
   rig.compressor.knee.setTargetAtTime(mode === "immersion" ? 18 : 12, rig.context.currentTime, 0.08)
@@ -92,7 +109,20 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode) {
   rig.panner.positionY.setTargetAtTime(0, now, 0.08)
   rig.panner.positionZ.setTargetAtTime(enabled ? -1 : 0, now, 0.08)
 
-  if (mode === "automatic" || mode === "dynamic" || mode === "fourdx" || mode === "autoPan") {
+  if (mode === "orbit") {
+    const startedAt = performance.now()
+    const orbit = () => {
+      if (rig.mode !== mode) return
+      const phase = ((performance.now() - startedAt) / 1000) * Math.PI * 0.34
+      rig.panner.positionX.setTargetAtTime(Math.sin(phase) * 0.9, rig.context.currentTime, 0.08)
+      rig.panner.positionY.setTargetAtTime(Math.sin(phase * 0.5) * 0.18, rig.context.currentTime, 0.08)
+      rig.panner.positionZ.setTargetAtTime(Math.cos(phase) * 1.15, rig.context.currentTime, 0.08)
+      rig.frame = requestAnimationFrame(orbit)
+    }
+    rig.frame = requestAnimationFrame(orbit)
+  }
+
+  if (mode === "automatic" || mode === "dynamic" || mode === "fourdx" || mode === "fiveDx" || mode === "autoPan") {
     const spectrum = new Uint8Array(rig.analyser.frequencyBinCount)
     const leftSpectrum = new Uint8Array(rig.leftAnalyser.frequencyBinCount)
     const rightSpectrum = new Uint8Array(rig.rightAnalyser.frequencyBinCount)
@@ -122,21 +152,22 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode) {
       const highEnergy = average(midEnd, spectrum.length)
       const balance = (highEnergy - bassEnergy) / Math.max(0.15, highEnergy + bassEnergy)
       const now = rig.context.currentTime
-      const movement = mode === "dynamic" ? 0.9 : mode === "fourdx" ? 0.55 : 0.48
+      const movement = mode === "dynamic" ? 0.9 : mode === "fiveDx" ? 0.78 : mode === "fourdx" ? 0.55 : 0.48
       rig.panner.positionX.setTargetAtTime(Math.max(-movement, Math.min(movement, balance * movement)), now, 0.16)
-      rig.panner.positionZ.setTargetAtTime(-1 - midEnergy * (mode === "fourdx" ? 0.7 : 0.35), now, 0.16)
+      const rearMix = mode === "fiveDx" ? highEnergy : midEnergy
+      rig.panner.positionZ.setTargetAtTime(mode === "fiveDx" && rearMix > 0.42 ? 0.65 : -1 - midEnergy * (mode === "fourdx" ? 0.7 : 0.35), now, 0.16)
       rig.frame = requestAnimationFrame(analyze)
     }
     rig.frame = requestAnimationFrame(analyze)
   }
 }
 
-export async function configureSpatialAudioMode(video: HTMLVideoElement, mode: SpatialAudioMode): Promise<boolean> {
+export async function configureSpatialAudioMode(video: HTMLVideoElement, mode: SpatialAudioMode, bassBoostDb?: number): Promise<boolean> {
   const rig = getSpatialAudioRig(video)
   if (!rig) return false
   try {
     if (mode !== "off") await rig.context.resume()
-    applySpatialAudioMode(rig, mode)
+    applySpatialAudioMode(rig, mode, bassBoostDb)
     return true
   } catch {
     return false

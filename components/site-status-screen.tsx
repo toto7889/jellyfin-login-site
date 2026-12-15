@@ -17,7 +17,7 @@ const statusVisuals: Record<SiteStatusMode, { icon: LucideIcon; label: string; a
   safe_maintenance: { icon: Wrench, label: "Récupération · maintenance", accent: "text-amber-200", iconWrap: "border-amber-200/20 bg-amber-200/10" },
 }
 
-const localizedStatus: Record<LocaleLanguage, { labels: Record<SiteStatusMode, string>; defaultTitles: Record<SiteStatusMode, string>; defaultMessages: Record<SiteStatusMode, string>; refreshed: string; admin: string }> = {
+const localizedStatus: Partial<Record<LocaleLanguage, { labels: Record<SiteStatusMode, string>; defaultTitles: Record<SiteStatusMode, string>; defaultMessages: Record<SiteStatusMode, string>; refreshed: string; admin: string }>> = {
   fr: {
     labels: { online: "En ligne", not_found: "Page indisponible", maintenance: "Maintenance", updating: "Mise à jour", closed: "Fermeture temporaire", permanently_closed: "Fermeture définitive", safe_development: "Récupération · diagnostic", safe_maintenance: "Récupération · maintenance" },
     defaultTitles: Object.fromEntries(Object.entries(SITE_STATUS_COPY).map(([mode, copy]) => [mode, copy.title])) as Record<SiteStatusMode, string>,
@@ -52,10 +52,10 @@ const localizedStatus: Record<LocaleLanguage, { labels: Record<SiteStatusMode, s
 
 export function SiteStatusScreen({ status }: { status: SiteStatus }) {
   const pathname = usePathname() ?? "/"
-  const routeLocale = pathname.match(/^\/(fr|be|de|en|nl|ru)(?:\/|$)/)?.[1]
+  const routeLocale = pathname.match(/^\/(fr|be|de|en|nl|ru|es|it)(?:\/|$)/)?.[1]
   const language: LocaleLanguage = routeLocale === "be" ? "fr" : routeLocale && isLocaleLanguage(routeLocale) ? routeLocale : "fr"
   const localePrefix = routeLocale === "be" ? "be" : language
-  const copy = localizedStatus[language]
+  const copy = localizedStatus[language] ?? localizedStatus.en!
   const visual = statusVisuals[status.mode]
   const Icon = visual.icon
   const title = status.title.trim() || copy.defaultTitles[status.mode]

@@ -54,7 +54,7 @@ export default async function RootLayout({
   const languageSelectionPaths = ['/change-langue', '/mobile/langue/page', '/ordi/lange/page', '/ordi/langue/page', '/tablette/langue/page', '/tabllete/langue/page']
   const recoveryPaths = ['/recovery', '/dem/sansechech/site']
   const isSafeMode = siteStatus.mode === 'safe_development' || siteStatus.mode === 'safe_maintenance'
-  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/login' || pathname === '/bloc/no-ip' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/jelly/acces' || pathname === '/statut/site' || pathname === '/login' || pathname === '/bloc/no-ip' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
 
   if (isSafeMode && pathname !== '/dem/sansechech/site' && pathname !== '/recovery' && pathname !== '/bloc/no-ip' && !isAdminPath) redirect('/dem/sansechech/site')
   const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification', '/verif-ip-sec']

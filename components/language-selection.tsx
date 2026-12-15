@@ -12,6 +12,8 @@ const languageOptions: { code: LocaleLanguage; name: string; nativeName: string;
   { code: "de", name: "German", nativeName: "Deutsch", region: "Deutschland" },
   { code: "en", name: "English", nativeName: "English", region: "International" },
   { code: "ru", name: "Russian", nativeName: "Русский", region: "Международный" },
+  { code: "es", name: "Spanish", nativeName: "Español", region: "España · Internacional" },
+  { code: "it", name: "Italian", nativeName: "Italiano", region: "Italia · Svizzera" },
 ]
 
 const pageCopy = {
@@ -20,13 +22,15 @@ const pageCopy = {
   de: { eyebrow: "DEIN JFLX-BEREICH", title: "Wähle deine Sprache", description: "Titel und Kataloginformationen folgen deiner Auswahl, sofern Jellyfin eine Übersetzung anbietet.", back: "Zurück", current: "AKTUELL", saved: "Einstellung gespeichert", error: "Die Sprache konnte nicht gespeichert werden. Bitte erneut versuchen." },
   en: { eyebrow: "YOUR JFLX SPACE", title: "Choose your language", description: "Titles and catalog details follow your preference whenever Jellyfin has a translation available.", back: "Back", current: "CURRENT", saved: "Preference saved", error: "Could not save your language. Please try again." },
   ru: { eyebrow: "ВАШ ПРОФИЛЬ JFLX", title: "Выберите язык", description: "Названия и сведения каталога будут переведены, если Jellyfin располагает переводом.", back: "Назад", current: "ТЕКУЩИЙ", saved: "Настройка сохранена", error: "Не удалось сохранить язык. Попробуйте ещё раз." },
+  es: { eyebrow: "TU ESPACIO JFLX", title: "Elige tu idioma", description: "Los títulos y la información del catálogo seguirán tu preferencia cuando Jellyfin tenga una traducción disponible.", back: "Volver", current: "ACTUAL", saved: "Preferencia guardada", error: "No se pudo guardar el idioma. Inténtalo de nuevo." },
+  it: { eyebrow: "IL TUO SPAZIO JFLX", title: "Scegli la lingua", description: "I titoli e le informazioni del catalogo seguiranno la tua preferenza quando Jellyfin offre una traduzione.", back: "Indietro", current: "ATTUALE", saved: "Preferenza salvata", error: "Impossibile salvare la lingua. Riprova." },
 } as const
 
 export function LanguageSelection() {
   const { language, setLanguage } = useLocale()
   const [pendingLanguage, setPendingLanguage] = useState<LocaleLanguage | null>(null)
   const [error, setError] = useState(false)
-  const copy = pageCopy[language]
+  const copy = pageCopy[language as keyof typeof pageCopy] ?? pageCopy.en
 
   async function chooseLanguage(nextLanguage: LocaleLanguage) {
     if (nextLanguage === language || pendingLanguage) return

@@ -169,6 +169,29 @@
 
 header nav[aria-label="Navigation principale"] > a:nth-child(n+7) { display: none; }
 
+@media (max-width: 640px) {
+  .home-mobile-shell { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .home-mobile-hero { height: min(70svh, 42rem) !important; min-height: 34rem !important; }
+  .home-mobile-hero > div:last-child { padding-inline: 1rem; padding-bottom: 2rem; }
+  .home-mobile-hero h1 { max-width: 22rem; font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.03; }
+  .home-mobile-shell main > section:first-child { align-items: flex-start; padding-inline: 1rem; }
+  .home-mobile-shell .media-row-card { width: 10.5rem; }
+  .home-mobile-shell .media-row-card--wide { width: 15rem; }
+}
+
+.player-range { touch-action: pan-y; }
+.player-controls-panel { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+@media (max-width: 767px) {
+  .player-controls-panel { max-height: 44dvh; overflow-y: auto; overscroll-behavior: contain; padding-inline: 1rem; }
+  .player-controls-panel [data-player-track-controls] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .player-controls-panel [data-player-track-controls] label { min-width: 0; justify-content: flex-start; }
+  .player-controls-panel [data-player-track-controls] select { max-width: 100%; min-width: 0; }
+  .player-controls-panel [data-player-transport] { gap: .75rem; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .player-controls-panel { max-height: 36dvh; }
+}
+
 @keyframes login-progress { from { transform: translateX(-130%); } to { transform: translateX(260%); } }
 .login-stage { isolation: isolate; background: radial-gradient(ellipse at 14% 48%, oklch(0.4 0.1 225 / 18%), transparent 40%), var(--background); }
 .login-stage::before { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(90deg, oklch(0.16 0.025 255 / 8%), oklch(0.16 0.025 255 / 45%) 48%, oklch(0.16 0.025 255 / 76%)); }

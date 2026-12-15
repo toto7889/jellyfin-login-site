@@ -14,7 +14,9 @@ type LocaleContextValue = {
 const LocaleContext = createContext<LocaleContextValue | null>(null)
 
 function languageMatchesRegion(language: LocaleLanguage, region: LocaleRegion) {
+  if (language === "es" || language === "it") return true
   if (region === "be") return language === "fr" || language === "nl"
+  if (region === "fr") return language === "fr"
   return language === defaultLanguageForRegion(region)
 }
 
@@ -38,7 +40,7 @@ export function LocaleProvider({ initialRegion, initialLanguage, detectedRegion 
     setLanguageState(nextLanguage)
     document.documentElement.lang = nextLanguage
     const visiblePath = window.location.pathname
-    const strippedPath = visiblePath.replace(/^\/(fr|be|de|en|ru)(?=\/|$)/, "") || "/"
+    const strippedPath = visiblePath.replace(/^\/(fr|be|de|en|ru|es|it)(?=\/|$)/, "") || "/"
     const returnTo = `${strippedPath}${window.location.search}${window.location.hash}`
     router.replace(`/change-${nextLanguage}?returnTo=${encodeURIComponent(returnTo)}`)
     router.refresh()

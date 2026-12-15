@@ -5,6 +5,7 @@ import useSWR from "swr"
 import { ArrowRight, Clock3, Film, Loader2, Tv } from "lucide-react"
 import { MediaRow } from "@/components/media-row"
 import { useJellyfin } from "@/components/jellyfin-provider"
+import { useLocale } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
 import { getResumeItems, type JellyfinSession } from "@/lib/jellyfin"
 
@@ -16,8 +17,9 @@ export function ResumeView() {
 }
 
 function ResumeContent({ session }: { session: JellyfinSession }) {
+  const { language } = useLocale()
   const { data, error, isLoading, mutate } = useSWR(
-    ["resume", session.userId],
+    ["resume", session.userId, language],
     () => getResumeItems(session),
     { revalidateOnMount: true, revalidateOnFocus: true, dedupingInterval: 5_000 },
   )

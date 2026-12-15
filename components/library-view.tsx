@@ -3,6 +3,7 @@
 import useSWR from "swr"
 import { Loader2 } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
+import { useLocale } from "@/components/locale-provider"
 import { MediaCard } from "@/components/media-card"
 import {
   getItem,
@@ -23,8 +24,9 @@ function LibraryContent({
   session: JellyfinSession
   libraryId: string
 }) {
+  const { language } = useLocale()
   const { data, error, isLoading } = useSWR(
-    ["library", session.userId, libraryId],
+    ["library", session.userId, libraryId, language],
     async () => {
       const [view, items] = await Promise.all([
         getItem(session, libraryId),
@@ -62,7 +64,7 @@ function LibraryContent({
         {data.view.Name}
       </h1>
       {data.items.length ? (
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {data.items.map((item) => (
             <MediaCard key={item.Id} item={item} session={session} />
           ))}

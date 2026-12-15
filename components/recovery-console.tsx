@@ -46,7 +46,7 @@ type RecoveryMessages = {
   statusModes: Partial<Record<SiteStatusMode, string>>
 }
 
-const recoveryMessages: Record<LocaleLanguage, RecoveryMessages> = {
+const recoveryMessages: Partial<Record<LocaleLanguage, RecoveryMessages>> = {
   fr: {
     environment: "Environnement de récupération · 1.0", ready: "SYSTÈME PRÊT", safeActive: "MODE SANS ÉCHEC ACTIF",
     systemMenu: "MENU SYSTÈME", recoveryTarget: "CIBLE DE RÉCUPÉRATION", safeTitle: "Site démarré en mode sans échec", menuTitle: "Options de récupération",
@@ -138,7 +138,7 @@ async function fetchSiteStatus(url: string): Promise<SiteStatus> {
 export function RecoveryConsole({ safePage = false }: { safePage?: boolean }) {
   const { language, region } = useLocale()
   const localePrefix = language === "nl" ? region : language
-  const copy = recoveryMessages[language]
+  const copy = recoveryMessages[language] ?? recoveryMessages.en!
   const { session } = useJellyfin()
   const router = useRouter()
   const { mutate } = useSWRConfig()

@@ -845,6 +845,7 @@ export async function reportPlaybackStarted(
   itemId: string,
   positionTicks: number,
   playSessionId?: string,
+  playMethod: "DirectPlay" | "Transcode" = "DirectPlay",
 ): Promise<void> {
   try {
     await apiFetch(session, "/Sessions/Playing", {
@@ -854,7 +855,7 @@ export async function reportPlaybackStarted(
         PositionTicks: Math.max(0, Math.round(positionTicks)),
         CanSeek: true,
         IsPaused: false,
-        PlayMethod: "DirectPlay",
+        PlayMethod: playMethod,
         PlaySessionId: playSessionId,
       }),
     })
@@ -870,7 +871,7 @@ export async function reportPlaybackStopped(
   playSessionId?: string,
   mediaSourceId?: string,
   playedToCompletion = false,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await apiFetch(session, "/Sessions/Playing/Stopped", {
       method: "POST",
@@ -884,8 +885,9 @@ export async function reportPlaybackStopped(
         Failed: false,
       }),
     })
+    return true
   } catch {
-    // Closing the page can interrupt playback reporting.
+    return false
   }
 }
 

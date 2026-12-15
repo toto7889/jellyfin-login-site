@@ -7,6 +7,7 @@ import { ArrowDown, Check, ChevronRight, Clock3, Film, Heart, Loader2, Play, Sha
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { useLocale } from "@/components/locale-provider"
 import { VideoPlayer } from "@/components/video-player"
+import { requestMobileLandscapeFullscreen } from "@/lib/immersive-cinema"
 import { MovieAvailability } from "@/components/movie-availability"
 import { Button } from "@/components/ui/button"
 import {
@@ -61,6 +62,7 @@ function DetailContent({
   }, [playing])
 
   function launchPlayback(target: PlayTarget) {
+    requestMobileLandscapeFullscreen()
     setLaunching(true)
     window.setTimeout(() => {
       setCachedPlayback(target)

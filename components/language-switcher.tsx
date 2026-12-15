@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Languages } from "lucide-react"
 import { useLocale } from "@/components/locale-provider"
+import type { LocaleLanguage } from "@/lib/locale"
 
 export function LanguageSwitcher() {
   const { language, setLanguage, t } = useLocale()
@@ -11,7 +12,7 @@ export function LanguageSwitcher() {
   const onChange = async (event: React.ChangeEvent<HTMLSelectElement>) => {
     setError(false)
     try {
-      await setLanguage(event.target.value as "fr" | "de" | "nl" | "en" | "ru")
+      await setLanguage(event.target.value as LocaleLanguage)
     } catch {
       setError(true)
     }
@@ -26,6 +27,8 @@ export function LanguageSwitcher() {
       <option value="nl" className="bg-[#171717]">{t("dutch")}</option>
       <option value="en" className="bg-[#171717]">{t("english")}</option>
       <option value="ru" className="bg-[#171717]">{t("russian")}</option>
+      <option value="es" className="bg-[#171717]">Español</option>
+      <option value="it" className="bg-[#171717]">Italiano</option>
     </select>
     {error ? <span role="alert" className="sr-only">Impossible d’enregistrer la langue.</span> : null}
   </label>
