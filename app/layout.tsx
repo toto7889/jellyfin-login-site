@@ -1,8 +1,19 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
+import { cookies, headers } from 'next/headers'
+import { notFound, redirect } from 'next/navigation'
+import { AUTH_COOKIE_NAME, getJellyfinServerSession, getTrustedClientIp, isClientTemporarilyBlocked } from '@/lib/jellyfin-session'
+import { SiteStatusBoundary } from '@/components/site-status-boundary'
 import { JellyfinProvider } from '@/components/jellyfin-provider'
+import { LocaleProvider } from '@/components/locale-provider'
+import { DeploymentUpdateNotice } from '@/components/deployment-update-notice'
+import { isLocaleLanguage, isLocaleRegion, type LocaleRegion } from '@/lib/locale'
+import { getSiteFeatures } from '@/lib/site-features'
 import { OfflineSupport } from '@/components/offline-support'
+import { SitePerformanceAlert } from '@/components/site-performance-alert'
+import { SecurityConnectionAlert } from '@/components/security-connection-alert'
+import { getSiteStatus } from '@/lib/site-status'
 import './globals.css'
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] })
@@ -23,19 +34,63 @@ export const viewport: Viewport = {
   themeColor: '#101019',
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const [requestHeaders, siteStatus] = await Promise.all([headers(), getSiteStatus()])
+  const pathname = requestHeaders.get('x-jflx-pathname') ?? '/'
+  const regionHeader = requestHeaders.get('x-jflx-region')
+  const region: LocaleRegion = isLocaleRegion(regionHeader) ? regionHeader : 'fr'
+  const detectedRegionHeader = requestHeaders.get('x-jflx-detected-region')
+  const detectedRegion: LocaleRegion = isLocaleRegion(detectedRegionHeader) ? detectedRegionHeader : region
+  const hasDetectedRegion = requestHeaders.get('x-jflx-region-detected') === 'true'
+  const languageHeader = requestHeaders.get('x-jflx-language')
+  const language = isLocaleLanguage(languageHeader) ? languageHeader : region === 'de' ? 'de' : 'fr'
+  const siteFeatures = await getSiteFeatures()
+  const statusPreviewPaths = ['/404', '/maintenance', '/mise-a-jour', '/site-ferme', '/fermeture-definitive', '/unavailable', '/film-attente']
+  const isAdminPath = pathname === '/admin' || pathname.startsWith('/admin/')
+  const languageSelectionPaths = ['/change-langue', '/mobile/langue/page', '/ordi/lange/page', '/ordi/langue/page', '/tablette/langue/page', '/tabllete/langue/page']
+  const recoveryPaths = ['/recovery', '/dem/sansechech/site']
+  const isSafeMode = siteStatus.mode === 'safe_development' || siteStatus.mode === 'safe_maintenance'
+  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/login' || pathname === '/bloc/no-ip' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+
+  if (isSafeMode && pathname !== '/dem/sansechech/site' && pathname !== '/recovery' && pathname !== '/bloc/no-ip' && !isAdminPath) redirect('/dem/sansechech/site')
+  const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification', '/verif-ip-sec']
+  const isProtectedRoute = pathname === '/' || pathname === '/ordi' || pathname === '/mobil' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+
+  if (isProtectedRoute) {
+    const clientIp = getTrustedClientIp(requestHeaders)
+    if (await isClientTemporarilyBlocked(clientIp)) redirect('/bloc/no-ip')
+  }
+
+  if (isProtectedRoute && (siteStatus.mode === 'online' || isAdminPath)) {
+    const cookieStore = await cookies()
+    const token = cookieStore.get(AUTH_COOKIE_NAME)?.value
+    const session = await getJellyfinServerSession(token)
+    if (!session) redirect(`/login?next=${encodeURIComponent(pathname)}`)
+  }
+
+  if (siteStatus.mode === 'not_found' && !isAdminPath && !isPublicRoute) notFound()
+
   return (
     <html
-      lang="fr"
+      lang={language}
       className={`${geistSans.variable} ${geistMono.variable} bg-background`}
     >
       <body className="font-sans antialiased">
-        <JellyfinProvider>{children}</JellyfinProvider>
+        <LocaleProvider initialRegion={region} initialLanguage={language} detectedRegion={detectedRegion} hasDetectedRegion={hasDetectedRegion}>
+          <SiteStatusBoundary initialStatus={siteStatus}>
+            <JellyfinProvider>
+              {children}
+              <SecurityConnectionAlert />
+              <DeploymentUpdateNotice initialVersion={process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID ?? 'development'} />
+            </JellyfinProvider>
+          </SiteStatusBoundary>
+        </LocaleProvider>
         <OfflineSupport />
+        <SitePerformanceAlert />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

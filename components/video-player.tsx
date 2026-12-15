@@ -2,20 +2,23 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { BatteryWarning, Captions, ChevronLeft, Heart, Home, Languages, Maximize, Pause, Play, Search, Settings2, Tv, Volume2, VolumeX, WifiOff } from "lucide-react"
+import { BatteryWarning, Captions, ChevronLeft, Glasses, Headphones, Heart, Home, Languages, Maximize, Pause, Play, Search, Settings2, Tv, Volume2, VolumeX, WifiOff } from "lucide-react"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { useSWRConfig } from "swr"
 import { createPortal } from "react-dom"
 import Hls from "hls.js"
 import { closeLiveTvStream, directStreamUrl, getLiveTvStreamUrl, getPlaybackInfo, getTrickplayManifest, getTrickplayTile, reportPlaybackCapabilities, reportPlaybackStarted, reportPlaybackStopped, reportProgress, streamUrl, subtitleStreamUrl, type JellyfinMediaStream, type JellyfinSession, type JellyfinTrickplayInfo } from "@/lib/jellyfin"
 import { useJellyfin } from "@/components/jellyfin-provider"
+import { useLocale } from "@/components/locale-provider"
+import { configureSpatialAudioMode, isImmersiveVRSupported, startImmersiveCinema, type SpatialAudioMode } from "@/lib/immersive-cinema"
 
 type Props = { session: JellyfinSession; itemId: string; title: string; subtitle?: string; language?: string; backdropUrl?: string | null; startPositionTicks?: number; durationTicks?: number; isLive?: boolean; isSeriesEpisode?: boolean; previewMode?: boolean; previewDurationSeconds?: number; isOpen?: boolean; returnHref?: string; onClose: () => void }
 
 const TEXT_SUBTITLE_CODECS = new Set(["ass", "ssa", "subrip", "srt", "webvtt", "vtt", "mov_text", "ttml"])
 
 export function VideoPlayer({ session, itemId, title, subtitle, language, backdropUrl, startPositionTicks, durationTicks, isLive = false, isSeriesEpisode = false, previewMode = false, previewDurationSeconds, isOpen = true, returnHref = `/item/${encodeURIComponent(itemId)}`, onClose }: Props) {
-  const { preferences, currentIp, blockIp, serverHealth } = useJellyfin()
+  const { preferences, serverHealth } = useJellyfin()
+  const { language: interfaceLanguage, t } = useLocale()
   const { mutate } = useSWRConfig()
   const router = useRouter()
   const idleLimit = 120
@@ -55,6 +58,15 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   const [showLogs, setShowLogs] = useState(false)
   const [showPages, setShowPages] = useState(false)
   const [tvMode, setTvMode] = useState(false)
+  const [vrSupported, setVrSupported] = useState(false)
+  const [vrChecking, setVrChecking] = useState(true)
+  const [vrActive, setVrActive] = useState(false)
+  const [vrMessage, setVrMessage] = useState("")
+  const [cinemaMode, setCinemaMode] = useState(false)
+  const [voiceActive, setVoiceActive] = useState(false)
+  const [spatialAudioMode, setSpatialAudioMode] = useState<SpatialAudioMode>("off")
+  const [spatialAudioNotice, setSpatialAudioNotice] = useState("")
+  const vrEndRef = useRef<(() => Promise<void>) | null>(null)
   const [mediaStreams, setMediaStreams] = useState<JellyfinMediaStream[]>([])
   const [audioIndex, setAudioIndex] = useState<number | undefined>()
   const [subtitleIndex, setSubtitleIndex] = useState<number | null>(null)
@@ -85,6 +97,22 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   const log = (message: string) => setLogs((items) => [...items.slice(-7), `${new Date().toLocaleTimeString()} · ${message}`])
 
   useEffect(() => setPortalReady(true), [])
+
+  useEffect(() => {
+    let active = true
+    void isImmersiveVRSupported().then((supported) => {
+      if (!active) return
+      setVrSupported(supported)
+      setVrChecking(false)
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!isOpen) void vrEndRef.current?.()
+  }, [isOpen])
+
+  useEffect(() => () => { void vrEndRef.current?.() }, [])
 
   useEffect(() => {
     if (playbackIdentity.current.itemId === itemId && playbackIdentity.current.previewMode === previewMode) return
@@ -151,8 +179,66 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   function requestExit(destination = returnHref) { setExitDestination(destination); setShowExitConfirmation(true); revealControls() }
   function confirmExit() { stopPlaybackRef.current(); setShowExitConfirmation(false); router.push(exitDestination); onClose() }
   function exitCinemaMode() { setTvMode(false); if (document.fullscreenElement) void document.exitFullscreen(); revealControls() }
-  function toggleCinemaMode() { if (tvMode) exitCinemaMode(); else { setTvMode(true); void shellRef.current?.requestFullscreen() } }
   function togglePlay() { const video = videoRef.current; if (!video) return; if (video.paused) { if (batteryGate.current.blocked) { setShowBatteryWarning(true); return } void video.play() } else video.pause(); revealControls() }
+  function enterImmersiveCinema() {
+    const video = videoRef.current
+    if (!video || !vrSupported || vrActive) return
+    setVrMessage("")
+    void startImmersiveCinema(video, () => {
+      vrEndRef.current = null
+      setVrActive(false)
+      revealControls()
+    }).then((experience) => {
+      vrEndRef.current = experience.end
+      setVrActive(true)
+      setVrMessage(experience.spatialAudio ? "Cinéma VR actif · audio spatial HRTF recommandé avec un casque." : "Cinéma VR actif · l’audio spatial n’est pas pris en charge par cet appareil.")
+    }).catch((reason: unknown) => {
+      setVrActive(false)
+      setVrMessage(reason instanceof Error ? reason.message : "Impossible de démarrer le cinéma VR.")
+      revealControls()
+    })
+  }
+  function leaveImmersiveCinema() { void vrEndRef.current?.() }
+  async function changeSpatialAudioMode(mode: SpatialAudioMode) {
+    const video = videoRef.current
+    if (!video) return
+    const configured = await configureSpatialAudioMode(video, mode)
+    if (!configured) {
+      setSpatialAudioNotice(t("spatialAudioUnavailable"))
+      return
+    }
+    setSpatialAudioMode(mode)
+    setSpatialAudioNotice(mode === "off" ? t("spatialAudioInactive") : `${t("spatialAudioActive")} · ${mode === "normal" ? "Normal" : mode === "automatic" ? "Automatique" : mode === "dynamic" ? "Gauche / droite dynamique" : mode === "autoPan" ? "Panoramique stéréo automatique" : mode === "music" ? "Musique" : mode === "immersion" ? "Immersion · compression douce, volume maîtrisé" : "4DX Pro"}`)
+    revealControls()
+  }
+  function toggleCinemaMode() {
+    if (cinemaMode) {
+      setCinemaMode(false)
+      if (document.fullscreenElement) void document.exitFullscreen()
+      revealControls()
+      return
+    }
+    setCinemaMode(true)
+    void shellRef.current?.requestFullscreen().catch(() => setCinemaMode(false))
+    setControls(false)
+  }
+  function toggleSpokenDescription() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel()
+      setVoiceActive(false)
+      return
+    }
+    const utterance = new SpeechSynthesisUtterance([title, subtitle].filter(Boolean).join(". "))
+    utterance.lang = interfaceLanguage
+    const languagePrefix = `${interfaceLanguage}-`.toLowerCase()
+    const matchingVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith(languagePrefix))
+    if (matchingVoice) utterance.voice = matchingVoice
+    utterance.onend = () => setVoiceActive(false)
+    utterance.onerror = () => setVoiceActive(false)
+    setVoiceActive(true)
+    window.speechSynthesis.speak(utterance)
+  }
   function seek(value: number) { const video = videoRef.current; if (!video) return; const maximum = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : fullDuration; const next = Math.max(0, Math.min(value, maximum || value)); if (Math.abs(next - video.currentTime) >= 5) { setSeekFeedback(next > video.currentTime ? "+10 s" : "−10 s"); if (seekFeedbackTimer.current) window.clearTimeout(seekFeedbackTimer.current); seekFeedbackTimer.current = window.setTimeout(() => setSeekFeedback(null), 650) } video.currentTime = next; setProgress(next); revealControls() }
   function continueAfterPreview() {
     const video = videoRef.current
@@ -241,14 +327,13 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
       if (video.paused && !batteryGate.current.blocked && !document.hidden) setIdleSeconds((value) => {
         const next = value + 1
         if (next >= idleLimit) {
-          blockIp(currentIp)
           window.location.assign(`/?status=encours&reason=${encodeURIComponent("Aucune lecture active pendant 120 secondes")}`)
         }
         return next
       })
     }, 1000)
     return () => window.clearInterval(idleTimer)
-  }, [blockIp, currentIp])
+  }, [])
 
   useEffect(() => {
     const batteryApi = navigator as Navigator & { getBattery?: () => Promise<BatteryStatus> }
@@ -585,7 +670,8 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
   if (!portalReady) return null
   return createPortal(
     <div ref={shellRef} onMouseMove={revealControls} onTouchStart={revealControls} className={`${isOpen ? "fixed" : "hidden"} inset-0 z-50 flex flex-col bg-black text-white ${tvMode ? "cursor-none" : ""} animate-in fade-in zoom-in-95 duration-500`} role="dialog" aria-label={`Lecteur : ${title}`}>
-    <div className={`absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-black/85 to-transparent px-5 pb-14 pt-5 transition-opacity duration-300 ${controls ? "opacity-100" : "pointer-events-none opacity-0"}`}><button type="button" onClick={() => requestExit()} className="flex items-center gap-2 text-sm font-medium text-white/85 hover:text-white"><ChevronLeft className="size-6" /> Retour au catalogue</button><div className="text-center">{isLive ? <span className="mx-auto mb-1 inline-flex items-center gap-2 rounded-full bg-[#e50914] px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.16em]"><span className="size-1.5 animate-pulse rounded-full bg-white" />EN DIRECT</span> : null}<h2 className="font-semibold">{title}</h2>{subtitle ? <p className="text-xs text-white/55">{subtitle}</p> : null}{language ? <p className="text-xs text-cyan-200/80">Langue : {language}</p> : null}</div><div className="flex items-center gap-3"><button type="button" onClick={toggleCinemaMode} aria-pressed={tvMode} className="rounded-full border border-white/20 px-3 py-2 text-xs text-white/80 hover:bg-white/10">{tvMode ? "Quitter le mode cinéma" : "Mode cinéma"}</button><button type="button" onClick={() => setShowPages((value) => !value)} aria-expanded={showPages} aria-label="Ouvrir la navigation des pages" className="rounded-full border border-white/20 px-3 py-2 text-xs text-white/80 hover:bg-white/10">Pages</button><button type="button" onClick={() => setShowLogs((value) => !value)} className="flex items-center gap-2 text-xs text-white/70 hover:text-white" aria-label="Afficher les logs"><Settings2 className="size-5" /> Logs</button></div></div>
+    <div className={`absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-black/85 to-transparent px-5 pb-14 pt-5 transition-opacity duration-300 ${controls ? "opacity-100" : "pointer-events-none opacity-0"}`}><button type="button" onClick={() => requestExit("/")} className="flex items-center gap-2 text-sm font-medium text-white/85 hover:text-white"><ChevronLeft className="size-6" /> Retour au catalogue</button><div className="text-center"><h2 className="font-semibold">{title}</h2>{subtitle ? <p className="text-xs text-white/55">{subtitle}</p> : null}{language ? <p className="text-xs text-cyan-200/80">Langue : {language}</p> : null}</div><div className="flex items-center gap-3"><button type="button" onClick={() => { setTvMode((value) => !value); if (!tvMode) void shellRef.current?.requestFullscreen() }} aria-pressed={tvMode} className="rounded-full border border-white/20 px-3 py-2 text-xs text-white/80 hover:bg-white/10">{tvMode ? "Mode TV activé" : "Mode TV"}</button><button type="button" onClick={vrActive ? leaveImmersiveCinema : enterImmersiveCinema} disabled={!vrSupported && !vrActive} aria-pressed={vrActive} title={vrChecking ? "Vérification de la compatibilité WebXR" : vrSupported ? "Cinéma immersif WebXR avec audio spatial HRTF" : "WebXR immersif n’est pas pris en charge par ce navigateur ou cet appareil"} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-3 py-2 text-xs text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"><Glasses className="size-4" />{vrActive ? "Quitter VR" : vrChecking ? "Vérification VR…" : vrSupported ? "Cinéma VR" : "VR indisponible"}</button><button type="button" onClick={() => setShowPages((value) => !value)} aria-expanded={showPages} aria-label="Ouvrir la navigation des pages" className="rounded-full border border-white/20 px-3 py-2 text-xs text-white/80 hover:bg-white/10">Pages</button><button type="button" onClick={() => setShowLogs((value) => !value)} className="flex items-center gap-2 text-xs text-white/70 hover:text-white" aria-label="Afficher les logs"><Settings2 className="size-5" /> Logs</button></div></div>
+    {vrMessage && !vrActive ? <p role="status" aria-live="polite" className="absolute right-5 top-20 z-30 max-w-sm rounded-xl border border-white/15 bg-black/85 px-4 py-3 text-sm text-white/80 shadow-xl">{vrMessage}</p> : null}
     {showPages ? <nav aria-label="Navigation principale" className="absolute right-5 top-20 z-40 grid w-56 gap-1 rounded-2xl border border-white/15 bg-[#111]/95 p-2 shadow-2xl backdrop-blur-xl">{[{ href: "/", label: "Accueil", icon: <Home className="size-4" /> }, { href: "/tv", label: "Hub TV", icon: <Tv className="size-4" /> }, { href: "/guide-tv", label: "Guide TV", icon: <Tv className="size-4" /> }, { href: "/search", label: "Recherche", icon: <Search className="size-4" /> }, { href: "/favorites", label: "Favoris", icon: <Heart className="size-4" /> }, { href: "/settings", label: "Paramètres", icon: <Settings2 className="size-4" /> }, { href: "/genres", label: "Genres", icon: <Play className="size-4" /> }, { href: "/cast", label: "Distribution", icon: <Play className="size-4" /> }, { href: "/verification", label: "Vérification", icon: <Settings2 className="size-4" /> }, { href: "/securite", label: "Sécurité", icon: <Settings2 className="size-4" /> }, { href: "/releases", label: "Nouveautés", icon: <Play className="size-4" /> }, { href: "/ip", label: "Mon IP", icon: <Settings2 className="size-4" /> }, { href: "/admin/ip", label: "Administration", icon: <Settings2 className="size-4" /> }].map((page) => <Link key={page.href} href={page.href} onClick={(event) => { event.preventDefault(); requestExit(page.href) }} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/75 transition hover:bg-white/10 hover:text-white">{page.icon}{page.label}</Link>)}</nav> : null}
     <div className="relative flex min-h-0 flex-1 items-center justify-center" onDoubleClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void shellRef.current?.requestFullscreen() }}>
       <video ref={videoRef} playsInline className={`h-full w-full object-contain transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`} onClick={togglePlay}>
@@ -610,7 +696,7 @@ export function VideoPlayer({ session, itemId, title, subtitle, language, backdr
         <label className="flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs text-white/65"><span>Qualité</span><select aria-label="Qualité vidéo" value={quality} onChange={(event) => { restartPosition.current = videoRef.current?.currentTime ?? progress; restartWasPlaying.current = !videoRef.current?.paused; setQuality(event.target.value) }} className="bg-transparent text-white outline-none [&>option]:bg-[#171717]"><option value="auto">Automatique</option><option value="1080p">1080p</option><option value="720p">720p</option><option value="480p">480p</option></select></label>
         {batteryPercent != null ? <span className={`ml-auto flex items-center gap-1 text-xs ${batteryPercent <= 20 ? "text-amber-300" : "text-white/45"}`}><BatteryWarning className="size-4" />{batteryPercent}%</span> : null}
       </div> : null}
-      <div className="mt-3 flex items-center gap-4"><button type="button" onClick={togglePlay} aria-label={playing ? "Pause" : "Lire"} className="hover:text-[#e50914]">{playing ? <Pause className="size-5 fill-current" /> : <Play className="size-5 fill-current" />}</button><button type="button" onClick={() => seek(progress - 10)} aria-label="Reculer de 10 secondes" className="rounded px-1 text-xs font-medium text-white/80 hover:text-white">−10 s</button><button type="button" onClick={() => seek(progress + 10)} aria-label="Avancer de 10 secondes" className="rounded px-1 text-xs font-medium text-white/80 hover:text-white">+10 s</button><button type="button" onClick={() => { const video = videoRef.current; if (video) { video.muted = !video.muted; setMuted(video.muted) } }} aria-label={muted ? "Activer le son" : "Couper le son"}>{muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}</button><span className="text-xs text-white/60">{formatTime(progress)} / {formatTime(fullDuration)}</span><span className="ml-auto" /><button type="button" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void shellRef.current?.requestFullscreen() }} aria-label="Plein écran"><Maximize className="size-5" /></button></div>
+      <div className="mt-3 flex flex-wrap items-center gap-4"><button type="button" onClick={togglePlay} aria-label={playing ? "Pause" : "Lire"} className="hover:text-[#e50914]">{playing ? <Pause className="size-5 fill-current" /> : <Play className="size-5 fill-current" />}</button><button type="button" onClick={() => seek(progress - 10)} aria-label="Reculer de 10 secondes" className="rounded px-1 text-xs font-medium text-white/80 hover:text-white">−10 s</button><button type="button" onClick={() => seek(progress + 10)} aria-label="Avancer de 10 secondes" className="rounded px-1 text-xs font-medium text-white/80 hover:text-white">+10 s</button><button type="button" onClick={() => { const video = videoRef.current; if (video) { video.muted = !video.muted; setMuted(video.muted) } }} aria-label={muted ? "Activer le son" : "Couper le son"}>{muted ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}</button><span className="text-xs text-white/60">{formatTime(progress)} / {formatTime(fullDuration)}</span><span className="ml-auto" /><label className={`inline-flex items-center gap-2 rounded-lg border border-white/15 bg-black/45 px-2 py-1.5 text-xs ${spatialAudioMode === "off" ? "text-white/75" : "text-cyan-200"}`} title={t("spatialAudioInfo")}><Headphones className="size-4" /><span className="sr-only">Mode audio spatial</span><select aria-label="Mode audio spatial" value={spatialAudioMode} onChange={(event) => void changeSpatialAudioMode(event.target.value as SpatialAudioMode)} className="max-w-48 bg-transparent text-white outline-none [&>option]:bg-[#171717]"><option value="off">Audio 3D désactivé</option><option value="automatic">Audio 3D automatique</option><option value="normal">Audio 3D normal</option><option value="dynamic">Audio 3D dynamique</option><option value="autoPan">Audio 3D auto gauche / droite</option><option value="music">Audio 3D musique</option><option value="immersion">Immersion · volume maîtrisé</option><option value="fourdx">Audio 4DX Pro</option></select></label>{spatialAudioNotice ? <span role="status" aria-live="polite" className="max-w-56 text-[11px] text-white/60">{spatialAudioNotice}</span> : null}<button type="button" onClick={toggleSpokenDescription} aria-label={voiceActive ? t("voiceStop") : t("voiceRead")} aria-pressed={voiceActive} className="rounded p-1 hover:text-white" title={voiceActive ? t("voiceStop") : t("voiceRead")}>{voiceActive ? <VolumeX className="size-5" /> : <Volume2 className="size-5" />}</button><button type="button" onClick={toggleCinemaMode} aria-label={cinemaMode ? t("cinemaModeExit") : t("cinemaMode")} aria-pressed={cinemaMode} className="rounded p-1 hover:text-white" title={cinemaMode ? t("cinemaModeExit") : t("cinemaMode")}><Glasses className="size-5" /></button><button type="button" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void shellRef.current?.requestFullscreen() }} aria-label="Plein écran"><Maximize className="size-5" /></button>{spatialAudioNotice ? <span role="status" aria-live="polite" className="basis-full text-right text-xs text-cyan-100/80">{spatialAudioNotice}</span> : null}</div>
     </div>
     {networkDecision === "warning" ? <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" role="presentation"><section role="alertdialog" aria-modal="true" aria-labelledby="network-warning-title" aria-describedby="network-warning-description" className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#141414] p-6 shadow-2xl sm:p-8"><div className="mb-5 flex size-12 items-center justify-center rounded-2xl border border-amber-300/20 bg-amber-300/10 text-amber-200"><WifiOff className="size-6" /></div><p className="text-xs font-semibold uppercase tracking-[.2em] text-amber-200">Qualité réseau insuffisante</p><h2 id="network-warning-title" className="mt-2 text-xl font-semibold text-white sm:text-2xl">Votre connexion n&apos;est pas assez bonne</h2><p id="network-warning-description" className="mt-3 text-sm leading-relaxed text-white/65">Votre connexion ne semble pas suffisante pour regarder un film ou la TV en streaming avec une bonne qualité. Vous pouvez tout de même continuer, quitter ou réduire la qualité vidéo.</p><div className="mt-5 flex flex-wrap gap-2 text-xs text-white/55"><span className="rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5">Ping serveur : {serverHealth?.online ? `${serverHealth.latencyMs ?? "—"} ms` : "injoignable"}</span>{networkProfile.effectiveType ? <span className="rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5">Réseau : {networkProfile.effectiveType.toUpperCase()}</span> : null}{networkProfile.downlink != null ? <span className="rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5">Débit estimé : {networkProfile.downlink} Mb/s</span> : null}</div><div className="mt-7 grid gap-3"><button type="button" onClick={() => setNetworkDecision("continue")} className="rounded-xl bg-[#e50914] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#f6121d]">Continuer quand même</button><button type="button" onClick={() => requestExit("/")} className="rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10">Quitter</button><button type="button" onClick={() => { setQuality("480p"); setNetworkDecision("continue") }} className="rounded-xl border border-white/15 bg-white/[.04] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10">Lire avec une qualité inférieure · 480p</button></div></section></div> : null}
     {showBatteryWarning && networkDecision !== "warning" ? <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="presentation"><section role="alertdialog" aria-modal="true" aria-labelledby="battery-warning-title" aria-describedby="battery-warning-description" className="w-full max-w-md rounded-3xl border border-amber-200/20 bg-[#151515] p-6 shadow-2xl sm:p-8"><div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-amber-400/10 text-amber-300"><BatteryWarning className="size-6" /></div><p className="text-xs font-semibold uppercase tracking-[.2em] text-amber-300">MODE DANGER · {batteryPercent}%</p><h2 id="battery-warning-title" className="mt-2 text-xl font-semibold">Lecture suspendue pour préserver la batterie</h2><p id="battery-warning-description" className="mt-2 text-sm leading-relaxed text-white/60">{batteryNotice}</p><div className="mt-6"><button type="button" onClick={() => requestExit("/")} className="w-full rounded-xl border border-white/15 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10">Arrêter la lecture et retourner au catalogue</button></div></section></div> : null}

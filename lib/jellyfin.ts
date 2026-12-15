@@ -154,9 +154,10 @@ async function apiFetch<T>(
 ): Promise<T> {
   const res = await fetch(`${session.serverUrl}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: buildAuthHeader(session.deviceId, session.accessToken),
+  headers: {
+  "Content-Type": "application/json",
+  "Accept-Language": typeof document !== "undefined" ? document.documentElement.lang : "fr",
+  Authorization: buildAuthHeader(session.deviceId, session.accessToken),
       ...(init?.headers ?? {}),
     },
   })
@@ -240,15 +241,21 @@ export async function checkQuickConnect(secret: string): Promise<boolean> {
   return request.Authenticated
 }
 
-export async function authenticateWithQuickConnect(secret: string): Promise<JellyfinSession> {
-  const deviceId = getDeviceId()
+export class JellyfinAuthError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = "JellyfinAuthError"
+  }
+}
+
+export async function authenticateWithQuickConnect(secret: string, deviceId = getDeviceId()): Promise<JellyfinSession> {
   const response = await fetch(`${SERVER_URL}/Users/AuthenticateWithQuickConnect`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: buildAuthHeader(deviceId) },
     body: JSON.stringify({ Secret: secret }),
     cache: "no-store",
   })
-  if (!response.ok) throw new Error(`Activation refusée (${response.status}).`)
+  if (!response.ok) throw new JellyfinAuthError(`Activation refusée (${response.status}).`, response.status)
   const data = await response.json() as AuthenticationResponse
   return { serverUrl: SERVER_URL, accessToken: data.AccessToken, userId: data.User.Id, userName: data.User.Name, deviceId }
 }
@@ -261,8 +268,8 @@ export async function authorizeQuickConnect(session: JellyfinSession, code: stri
 export async function authenticate(
   username: string,
   password: string,
+  deviceId = getDeviceId(),
 ): Promise<JellyfinSession> {
-  const deviceId = getDeviceId()
   const res = await fetch(`${SERVER_URL}/Users/AuthenticateByName`, {
     method: "POST",
     headers: {
@@ -272,11 +279,11 @@ export async function authenticate(
     body: JSON.stringify({ Username: username, Pw: password }),
     cache: "no-store",
   })
-  if (res.status === 401) {
-    throw new Error("Identifiant ou mot de passe incorrect.")
+  if (res.status === 401 || res.status === 403) {
+    throw new JellyfinAuthError("Identifiant ou mot de passe incorrect.", res.status)
   }
   if (!res.ok) {
-    throw new Error(`Connexion impossible (${res.status}). Vérifiez le serveur.`)
+    throw new JellyfinAuthError(`Connexion impossible (${res.status}). Vérifiez le serveur.`, res.status)
   }
   const data = (await res.json()) as {
     AccessToken: string
@@ -288,6 +295,19 @@ export async function authenticate(
     userId: data.User.Id,
     userName: data.User.Name,
     deviceId,
+  }
+}
+
+export async function isJellyfinAdministrator(session: JellyfinSession): Promise<boolean> {
+  try {
+    const user = await apiFetch<{ Policy?: { IsAdministrator?: boolean } }>(
+      session,
+      `/Users/${encodeURIComponent(session.userId)}`,
+      { cache: "no-store" },
+    )
+    return user.Policy?.IsAdministrator === true
+  } catch {
+    return false
   }
 }
 

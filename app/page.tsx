@@ -1,14 +1,5 @@
-import { AuthGuard } from "@/components/auth-guard"
-import { AppHeader } from "@/components/app-header"
-import { HomeView } from "@/components/home-view"
+import { DeviceHomePage } from "@/components/device-home-page"
 
 export default function Page() {
-  return (
-    <AuthGuard>
-      <AppHeader />
-      <main>
-        <HomeView />
-      </main>
-    </AuthGuard>
-  )
+  return <DeviceHomePage />
 }

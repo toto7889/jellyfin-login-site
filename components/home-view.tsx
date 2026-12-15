@@ -4,6 +4,7 @@ import Link from "next/link"
 import useSWR from "swr"
 import { Loader2, Play, Library, Film, Tv, Clapperboard } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
+import { useLocale } from "@/components/locale-provider"
 import { MediaRow } from "@/components/media-row"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,8 +23,9 @@ export function HomeView() {
 }
 
 function HomeContent({ session, cinemaMode }: { session: JellyfinSession; cinemaMode: boolean }) {
+  const { language, t } = useLocale()
   const { data, error, isLoading } = useSWR(
-    ["home", session.userId],
+    ["home", session.userId, language],
     async () => {
       const [resume, views] = await Promise.all([
         getResumeItems(session),
@@ -71,11 +73,11 @@ function HomeContent({ session, cinemaMode }: { session: JellyfinSession; cinema
 
   return (
     <div className={`min-h-screen bg-[#090a0d] pb-24 text-white netflix-fade-up ${cinemaMode ? "-mt-[68px]" : ""}`}>
-      {hero ? <Hero item={hero} session={session} cinemaMode={cinemaMode} /> : <div className="mx-auto flex min-h-[48dvh] max-w-5xl flex-col items-center justify-center px-6 text-center"><Library className="size-12 text-white/35" /><h1 className="mt-5 text-3xl font-semibold">Bienvenue dans votre cinéma</h1><p className="mt-2 max-w-lg text-sm text-white/55">Ajoutez des bibliothèques Jellyfin pour retrouver ici vos films et séries.</p></div>}
+      {hero ? <Hero item={hero} session={session} cinemaMode={cinemaMode} /> : <div className="mx-auto flex min-h-[48dvh] max-w-5xl flex-col items-center justify-center px-6 text-center"><Library className="size-12 text-white/35" /><h1 className="mt-5 text-3xl font-semibold">{t("cinemaWelcome")}</h1><p className="mt-2 max-w-lg text-sm text-white/55">{t("addLibraries")}</p></div>}
       <main className={`mx-auto flex max-w-[1600px] flex-col gap-10 ${cinemaMode ? "pt-6" : "pt-8"}`}>
-      <section className="flex flex-wrap items-end justify-between gap-4 px-4 sm:px-7 lg:px-10"><div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.24em] text-[#d9a76a]"><Clapperboard className="size-4" />Votre univers Jellyfin</p><h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">À la une</h2><p className="mt-2 text-sm text-white/50">Films et séries, réunis au même endroit.</p></div><div className="flex flex-wrap gap-2"><Link href="/films" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[.04] px-4 text-sm text-white/75 transition hover:bg-white/10"><Film className="size-4" />Films</Link><Link href="/series" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[.04] px-4 text-sm text-white/75 transition hover:bg-white/10"><Tv className="size-4" />Séries</Link></div></section>
+      <section className="flex flex-wrap items-end justify-between gap-4 px-4 sm:px-7 lg:px-10"><div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.24em] text-[#d9a76a]"><Clapperboard className="size-4" />{t("siteUniverse")}</p><h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">{t("featured")}</h2><p className="mt-2 text-sm text-white/50">{t("mediaTagline")}</p></div><div className="flex flex-wrap gap-2"><Link href="/films" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[.04] px-4 text-sm text-white/75 transition hover:bg-white/10"><Film className="size-4" />{t("films")}</Link><Link href="/series" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[.04] px-4 text-sm text-white/75 transition hover:bg-white/10"><Tv className="size-4" />{t("series")}</Link></div></section>
       <MediaRow
-        title="Reprendre la lecture"
+        title={t("resume")}
         items={data.resume}
         session={session}
         variant="wide"
@@ -83,7 +85,7 @@ function HomeContent({ session, cinemaMode }: { session: JellyfinSession; cinema
 
       {data.views.length ? (
         <section className="flex flex-col gap-3">
-          <h2 className="px-4 text-lg font-semibold sm:px-6">Bibliothèques</h2>
+          <h2 className="px-4 text-lg font-semibold sm:px-6">{t("library")}</h2>
           <div className="flex flex-wrap gap-3 px-4 sm:px-6">
             {data.views.map((v) => (
               <Link
@@ -102,7 +104,7 @@ function HomeContent({ session, cinemaMode }: { session: JellyfinSession; cinema
       {data.latestByView.map(({ view, items }) => (
         <MediaRow
           key={view.Id}
-          title={`Récemment ajouté · ${view.Name}`}
+          title={t("recentFor").replace("{name}", view.Name)}
           items={items}
           session={session}
           variant="poster"
@@ -118,6 +120,7 @@ function HomeSkeleton() {
 }
 
 function Hero({ item, session, cinemaMode }: { item: BaseItem; session: JellyfinSession; cinemaMode: boolean }) {
+  const { t } = useLocale()
   const backdrop = backdropImage(session.serverUrl, item, 1600)
 
   return (
@@ -151,9 +154,9 @@ function Hero({ item, session, cinemaMode }: { item: BaseItem; session: Jellyfin
         <div className="flex items-center gap-3">
           <Link href={`/item/${item.Id}`} className={`inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow transition-all hover:bg-primary/90 ${cinemaMode ? "h-12 px-8 shadow-[0_8px_32px_rgba(229,9,20,.28)]" : ""}`}>
             <Play className="size-4 fill-current" />
-            {item.UserData?.PlaybackPositionTicks ? "Reprendre" : "Lire"}
+            {item.UserData?.PlaybackPositionTicks ? t("resume") : t("play")}
           </Link>
-          <Link href={`/item/${item.Id}`} className={`inline-flex h-10 items-center justify-center rounded-md bg-secondary px-6 text-sm font-medium text-secondary-foreground shadow-sm transition-colors hover:bg-secondary/80 ${cinemaMode ? "h-12 px-8" : ""}`}>Détails</Link>
+          <Link href={`/item/${item.Id}`} className={`inline-flex h-10 items-center justify-center rounded-md bg-secondary px-6 text-sm font-medium text-secondary-foreground shadow-sm transition-colors hover:bg-secondary/80 ${cinemaMode ? "h-12 px-8" : ""}`}>{t("details")}</Link>
         </div>
       </div>
     </section>
