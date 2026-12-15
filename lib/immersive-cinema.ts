@@ -6,8 +6,8 @@ type XRSystemHandle = {
   requestSession: (mode: "immersive-vr", options: { optionalFeatures: string[] }) => Promise<XRSessionHandle>
 }
 type XRNavigator = Navigator & { xr?: XRSystemHandle }
-export type SpatialAudioMode = "off" | "normal" | "automatic" | "dynamic" | "autoPan" | "orbit" | "music" | "fourdx" | "fiveDx" | "immersion"
-type SpatialAudioRig = { context: AudioContext; panner: PannerNode; analyser: AnalyserNode; leftAnalyser: AnalyserNode; rightAnalyser: AnalyserNode; bass: BiquadFilterNode; presence: BiquadFilterNode; compressor: DynamicsCompressorNode; output: GainNode; enabled: boolean; mode: SpatialAudioMode; frame: number }
+export type SpatialAudioMode = "off" | "normal" | "automatic" | "dynamic" | "autoPan" | "orbit" | "music" | "cinema" | "dialogue" | "fourdx" | "fiveDx" | "immersion"
+type SpatialAudioRig = { context: AudioContext; panner: PannerNode; analyser: AnalyserNode; leftAnalyser: AnalyserNode; rightAnalyser: AnalyserNode; bass: BiquadFilterNode; presence: BiquadFilterNode; compressor: DynamicsCompressorNode; output: GainNode; enabled: boolean; mode: SpatialAudioMode; frame: number; lastAnalysisAt: number }
 
 const audioRigs = new WeakMap<HTMLVideoElement, SpatialAudioRig>()
 
@@ -60,11 +60,11 @@ function getSpatialAudioRig(video: HTMLVideoElement): SpatialAudioRig | null {
     rightAnalyser.fftSize = 512
     splitter.channelCount = 2
     splitter.channelCountMode = "explicit"
-    compressor.threshold.value = -12
-    compressor.knee.value = 6
-    compressor.ratio.value = 8
-    compressor.attack.value = 0.003
-    compressor.release.value = 0.16
+    compressor.threshold.value = -18
+    compressor.knee.value = 12
+    compressor.ratio.value = 3
+    compressor.attack.value = 0.01
+    compressor.release.value = 0.24
     bass.type = "lowshelf"
     bass.frequency.value = 180
     presence.type = "highshelf"
@@ -86,7 +86,7 @@ function getSpatialAudioRig(video: HTMLVideoElement): SpatialAudioRig | null {
     panner.connect(compressor)
     compressor.connect(output)
     output.connect(context.destination)
-    const rig = { context, panner, analyser, leftAnalyser, rightAnalyser, bass, presence, compressor, output, enabled: false, mode: "off" as SpatialAudioMode, frame: 0 }
+    const rig = { context, panner, analyser, leftAnalyser, rightAnalyser, bass, presence, compressor, output, enabled: false, mode: "off" as SpatialAudioMode, frame: 0, lastAnalysisAt: 0 }
     audioRigs.set(video, rig)
     return rig
   } catch {
@@ -99,14 +99,15 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode, bas
   rig.mode = mode
   rig.enabled = enabled
   rig.panner.panningModel = enabled ? "HRTF" : "equalpower"
-  const defaultBass = mode === "music" ? 1.5 : mode === "fiveDx" ? 2 : mode === "fourdx" ? 1.5 : 0
-  rig.bass.gain.setTargetAtTime(Math.max(0, Math.min(4, bassBoostDb ?? defaultBass)), rig.context.currentTime, 0.08)
-  rig.presence.gain.setTargetAtTime(mode === "music" ? 1 : mode === "fiveDx" || mode === "fourdx" ? 0.5 : 0, rig.context.currentTime, 0.08)
-  rig.compressor.threshold.setTargetAtTime(-12, rig.context.currentTime, 0.08)
-  rig.compressor.ratio.setTargetAtTime(mode === "immersion" ? 10 : 8, rig.context.currentTime, 0.08)
-  rig.compressor.knee.setTargetAtTime(6, rig.context.currentTime, 0.08)
+  const defaultBass = mode === "dialogue" ? -2 : mode === "music" ? 0.5 : mode === "fourdx" ? 0.5 : 0
+  rig.bass.gain.setTargetAtTime(Math.max(-4, Math.min(4, bassBoostDb ?? defaultBass)), rig.context.currentTime, 0.12)
+  rig.presence.gain.setTargetAtTime(mode === "dialogue" ? 1.25 : mode === "cinema" ? 0.5 : mode === "music" ? 0.75 : 0, rig.context.currentTime, 0.12)
+  rig.compressor.threshold.setTargetAtTime(mode === "dialogue" ? -22 : mode === "immersion" ? -20 : -18, rig.context.currentTime, 0.12)
+  rig.compressor.ratio.setTargetAtTime(mode === "dialogue" ? 2.5 : mode === "immersion" ? 3.5 : 3, rig.context.currentTime, 0.12)
+  rig.compressor.knee.setTargetAtTime(12, rig.context.currentTime, 0.12)
   if (rig.frame) cancelAnimationFrame(rig.frame)
   rig.frame = 0
+  rig.lastAnalysisAt = 0
   const now = rig.context.currentTime
   rig.panner.positionX.setTargetAtTime(0, now, 0.08)
   rig.panner.positionY.setTargetAtTime(0, now, 0.08)
@@ -131,7 +132,13 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode, bas
     const rightSpectrum = new Uint8Array(rig.rightAnalyser.frequencyBinCount)
     const analyze = () => {
       if (rig.mode !== mode) return
-      if (mode === "autoPan" || mode === "automatic") {
+      const timestamp = performance.now()
+      if (timestamp - rig.lastAnalysisAt < 80) {
+        rig.frame = requestAnimationFrame(analyze)
+        return
+      }
+      rig.lastAnalysisAt = timestamp
+      if (mode === "autoPan" || mode === "automatic" || mode === "fiveDx" || mode === "fourdx") {
         rig.leftAnalyser.getByteFrequencyData(leftSpectrum)
         rig.rightAnalyser.getByteFrequencyData(rightSpectrum)
         const voiceBandEnergy = (values: Uint8Array) => {
@@ -145,9 +152,18 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode, bas
         const leftVoiceEnergy = voiceBandEnergy(leftSpectrum)
         const rightVoiceEnergy = voiceBandEnergy(rightSpectrum)
         const voiceEnergy = leftVoiceEnergy + rightVoiceEnergy
-        const balance = voiceEnergy > 36 ? (rightVoiceEnergy - leftVoiceEnergy) / voiceEnergy : 0
-        const pan = Math.abs(balance) > 0.08 ? Math.max(-0.82, Math.min(0.82, balance * 1.45)) : 0
-        rig.panner.positionX.setTargetAtTime(pan, rig.context.currentTime, 0.18)
+        const channelFloor = Math.min(leftVoiceEnergy, rightVoiceEnergy)
+        const channelCeiling = Math.max(leftVoiceEnergy, rightVoiceEnergy)
+        const hasStereoVoice = channelCeiling > 0 && channelFloor / channelCeiling > 0.12
+        const balance = voiceEnergy > 36 && hasStereoVoice ? (rightVoiceEnergy - leftVoiceEnergy) / voiceEnergy : 0
+        const maxPan = mode === "autoPan" ? 0.65 : mode === "fiveDx" ? 0.4 : mode === "fourdx" ? 0.3 : 0.48
+        const threshold = mode === "automatic" ? 0.1 : 0.06
+        const pan = Math.abs(balance) > threshold ? Math.max(-maxPan, Math.min(maxPan, balance * 1.1)) : 0
+        rig.panner.positionX.setTargetAtTime(pan, rig.context.currentTime, mode === "fiveDx" ? 0.32 : 0.24)
+        if (mode === "fiveDx" || mode === "fourdx") {
+          const depth = mode === "fiveDx" ? -1.18 : -1.08
+          rig.panner.positionZ.setTargetAtTime(depth, rig.context.currentTime, 0.35)
+        }
         rig.frame = requestAnimationFrame(analyze)
         return
       }
@@ -164,10 +180,9 @@ function applySpatialAudioMode(rig: SpatialAudioRig, mode: SpatialAudioMode, bas
       const highEnergy = average(midEnd, spectrum.length)
       const balance = (highEnergy - bassEnergy) / Math.max(0.15, highEnergy + bassEnergy)
       const now = rig.context.currentTime
-      const movement = mode === "dynamic" ? 0.9 : mode === "fiveDx" ? 0.78 : mode === "fourdx" ? 0.55 : 0.48
-      rig.panner.positionX.setTargetAtTime(Math.max(-movement, Math.min(movement, balance * movement)), now, 0.16)
-      const rearMix = mode === "fiveDx" ? highEnergy : midEnergy
-      rig.panner.positionZ.setTargetAtTime(mode === "fiveDx" && rearMix > 0.42 ? 0.65 : -1 - midEnergy * (mode === "fourdx" ? 0.7 : 0.35), now, 0.16)
+      const movement = 0.9
+      rig.panner.positionX.setTargetAtTime(Math.max(-movement, Math.min(movement, balance * movement)), now, 0.24)
+      rig.panner.positionZ.setTargetAtTime(-1 - midEnergy * 0.35, now, 0.24)
       rig.frame = requestAnimationFrame(analyze)
     }
     rig.frame = requestAnimationFrame(analyze)
