@@ -79,8 +79,8 @@ function SearchContent({ session, query, initialType }: { session: JellyfinSessi
               </select>
             </label>
           </div>
-          <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">{results.length} résultat{results.length > 1 ? "s" : ""}</p>
-          {results.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">{results.map((item: BaseItem) => <MediaCard key={item.Id} item={item} session={session} />)}</div> : <div className="flex flex-col items-center gap-3 py-16 text-center text-muted-foreground"><SearchX className="size-9" /><p>Aucun résultat dans cette catégorie.</p></div>}
+          <div className="mb-5 flex items-end justify-between gap-4 border-b border-border pb-3"><p className="text-sm font-medium text-foreground" aria-live="polite">{results.length} résultat{results.length > 1 ? "s" : ""}<span className="ml-2 text-muted-foreground">pour « {query} »</span></p><span className="hidden text-xs text-muted-foreground sm:inline">Survolez une affiche pour lancer l’aperçu</span></div>
+          {results.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-4 sm:gap-5">{results.map((item: BaseItem) => <MediaCard key={item.Id} item={item} session={session} />)}</div> : <div className="flex flex-col items-center gap-3 py-16 text-center text-muted-foreground"><SearchX className="size-9" /><p>Aucun résultat dans cette catégorie.</p></div>}
         </>
       ) : (
         <div className="flex flex-col items-center gap-3 py-20 text-center text-muted-foreground"><SearchX className="size-10" /><p>Aucun résultat trouvé.</p></div>

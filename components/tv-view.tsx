@@ -121,7 +121,7 @@ function TvContent({ session }: { session: JellyfinSession }) {
           setPreviewChannel(null)
         }
       })
-    }, 100)
+    }, 280)
   }
 
   function startWatching(channel: BaseItem, current?: BaseItem) {

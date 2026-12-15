@@ -1,7 +1,7 @@
 import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 import { randomUUID } from "node:crypto"
-import { authenticate, authenticateWithQuickConnect, JellyfinAuthError } from "@/lib/jellyfin"
+import { authenticate, authenticateWithQuickConnect, JellyfinAuthError, revokeJellyfinSession } from "@/lib/jellyfin"
 import {
   AUTH_COOKIE_NAME,
   AUTH_COOKIE_OPTIONS,
@@ -98,6 +98,8 @@ export async function POST(request: Request, context: RouteContext) {
   if (action === "logout") {
     const cookieStore = await cookies()
     const token = cookieStore.get(AUTH_COOKIE_NAME)?.value
+    const session = await getJellyfinServerSession(token)
+    if (session) revokeJellyfinSession(session)
     await deleteJellyfinServerSession(token)
     const response = new NextResponse(null, { status: 204, headers: noStore })
     response.cookies.set(AUTH_COOKIE_NAME, "", { ...AUTH_COOKIE_OPTIONS, maxAge: 0 })
