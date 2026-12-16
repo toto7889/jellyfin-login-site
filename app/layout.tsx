@@ -8,6 +8,7 @@ import { SiteStatusBoundary } from '@/components/site-status-boundary'
 import { JellyfinProvider } from '@/components/jellyfin-provider'
 import { LocaleProvider } from '@/components/locale-provider'
 import { DeploymentUpdateNotice } from '@/components/deployment-update-notice'
+import { PwaInstallPromotion } from '@/components/pwa-install-promotion'
 import { isLocaleLanguage, isLocaleRegion, type LocaleRegion } from '@/lib/locale'
 import { getSiteFeatures } from '@/lib/site-features'
 import { OfflineSupport } from '@/components/offline-support'
@@ -96,6 +97,7 @@ export default async function RootLayout({
               {children}
               <SecurityConnectionAlert />
               <DeploymentUpdateNotice initialVersion={process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID ?? 'development'} />
+              <PwaInstallPromotion />
             </JellyfinProvider>
           </SiteStatusBoundary>
         </LocaleProvider>

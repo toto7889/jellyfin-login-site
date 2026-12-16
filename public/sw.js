@@ -1,4 +1,4 @@
-const CACHE_NAME = "jflx-pwa-static-v2"
+const CACHE_NAME = "jflx-pwa-static-v3"
 const OFFLINE_URL = "/offline.html"
 const INSTALL_ASSETS = [
   OFFLINE_URL,
@@ -8,7 +8,11 @@ const INSTALL_ASSETS = [
 ]
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(INSTALL_ASSETS)).then(() => self.skipWaiting()))
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(INSTALL_ASSETS)))
+})
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting()
 })
 
 self.addEventListener("activate", (event) => {
