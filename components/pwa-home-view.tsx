@@ -2,10 +2,19 @@
 
 import Link from "next/link"
 import useSWR from "swr"
-import { Clock3, Heart, Layers3, Loader2, Search, Wifi, WifiOff } from "lucide-react"
+import { Clock3, Heart, Layers3, Library, Loader2, Search, Wifi, WifiOff } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { MediaRow } from "@/components/media-row"
-import { getResumeItems } from "@/lib/jellyfin"
+import type { BaseItem } from "@/lib/jellyfin"
+
+type PwaHomeData = { libraries: BaseItem[]; resumeItems: BaseItem[] }
+
+async function fetchPwaHome(url: string): Promise<PwaHomeData> {
+  const response = await fetch(url, { credentials: "same-origin", cache: "no-store" })
+  const result = await response.json() as PwaHomeData & { error?: string }
+  if (!response.ok) throw new Error(result.error ?? "Impossible de charger votre médiathèque.")
+  return result
+}
 
 const shortcuts = [
   { href: "/pwa/reprendre", label: "Reprendre", description: "Continuez là où vous en étiez.", icon: Clock3 },
@@ -16,9 +25,9 @@ const shortcuts = [
 
 export function PwaHomeView() {
   const { session, serverHealth } = useJellyfin()
-  const { data, error, isLoading, mutate } = useSWR(
-    session ? ["pwa-home-resume", session.userId] : null,
-    () => getResumeItems(session!),
+  const { data, error, isLoading, mutate } = useSWR<PwaHomeData>(
+    session ? ["/api/pwa/home", session.userId] : null,
+    ([url]) => fetchPwaHome(url),
     { revalidateOnFocus: true, dedupingInterval: 10_000 },
   )
 
@@ -50,9 +59,23 @@ export function PwaHomeView() {
         </div>
       </section>
 
+      {data?.libraries.length ? (
+        <section aria-labelledby="pwa-libraries-title" className="flex flex-col gap-4">
+          <div className="flex items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.18em] text-muted-foreground">Votre catalogue</p><h2 id="pwa-libraries-title" className="mt-1 text-xl font-semibold">Bibliothèques</h2></div><Link href="/pwa/bibliotheque" className="text-sm font-semibold text-primary underline-offset-4 hover:underline">Tout voir</Link></div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {data.libraries.slice(0, 3).map((library) => (
+              <Link key={library.Id} href={`/pwa/bibliotheque/${encodeURIComponent(library.Id)}`} className="flex min-h-20 items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-primary/60 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><Library className="size-5" aria-hidden="true" /></span>
+                <span className="min-w-0 truncate font-semibold">{library.Name}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <section aria-labelledby="pwa-resume-title" className="flex flex-col gap-4">
         <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-muted-foreground">À suivre</p><h2 id="pwa-resume-title" className="mt-1 text-xl font-semibold">Reprendre la lecture</h2></div>
-        {isLoading ? <div role="status" className="flex min-h-32 items-center justify-center gap-3 text-sm text-muted-foreground"><Loader2 className="size-5 animate-spin" />Chargement de vos lectures</div> : error ? <div role="alert" className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"><p>Vos lectures ne sont pas disponibles pour le moment.</p><button type="button" onClick={() => void mutate()} className="mt-3 font-semibold text-primary underline-offset-4 hover:underline">Réessayer</button></div> : data?.length ? <MediaRow title={`${data.length} titre${data.length === 1 ? "" : "s"} en cours`} items={data} session={session} variant="wide" basePath="/pwa" /> : <p className="rounded-2xl border border-dashed border-border px-5 py-8 text-sm text-muted-foreground">Vos lectures en cours apparaîtront ici.</p>}
+        {isLoading ? <div role="status" className="flex min-h-32 items-center justify-center gap-3 text-sm text-muted-foreground"><Loader2 className="size-5 animate-spin" />Chargement de vos lectures</div> : error ? <div role="alert" className="rounded-2xl border border-border p-5 text-sm text-muted-foreground"><p>Vos lectures ne sont pas disponibles pour le moment.</p><button type="button" onClick={() => void mutate()} className="mt-3 font-semibold text-primary underline-offset-4 hover:underline">Réessayer</button></div> : data?.resumeItems.length ? <MediaRow title={`${data.resumeItems.length} titre${data.resumeItems.length === 1 ? "" : "s"} en cours`} items={data.resumeItems} session={session} variant="wide" basePath="/pwa" /> : <p className="rounded-2xl border border-dashed border-border px-5 py-8 text-sm text-muted-foreground">Vos lectures en cours apparaîtront ici.</p>}
       </section>
     </main>
   )

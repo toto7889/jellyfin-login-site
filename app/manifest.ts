@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "JFLX — Votre cinéma Jellyfin",
     short_name: "JFLX",
     description: "Votre médiathèque Jellyfin, dans une application mobile privée et installable.",
-    start_url: "/pwa/home",
+    start_url: "/pwa",
     scope: "/",
     display: "standalone",
     background_color: "#0b111b",
