@@ -32,6 +32,7 @@ export function PwaSetupFlow({ authenticated, userName }: PwaSetupFlowProps) {
   const router = useRouter()
   const [step, setStep] = useState(0)
   const [isInstalled, setIsInstalled] = useState(false)
+  const [isStandalone, setIsStandalone] = useState(false)
   const isIos = useSyncExternalStore(subscribeToDeviceChanges, getIsIosDevice, getServerIsIosDevice)
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -41,7 +42,9 @@ export function PwaSetupFlow({ authenticated, userName }: PwaSetupFlowProps) {
     const displayMode = window.matchMedia("(display-mode: standalone)")
     const updateInstalled = () => {
       const navigatorWithStandalone = navigator as Navigator & { standalone?: boolean }
-      setIsInstalled(displayMode.matches || navigatorWithStandalone.standalone === true)
+      const runningStandalone = displayMode.matches || navigatorWithStandalone.standalone === true
+      setIsStandalone(runningStandalone)
+      setIsInstalled(runningStandalone)
     }
     const onBeforeInstall = (event: Event) => {
       event.preventDefault()
@@ -62,6 +65,10 @@ export function PwaSetupFlow({ authenticated, userName }: PwaSetupFlowProps) {
       window.removeEventListener("appinstalled", onInstalled)
     }
   }, [])
+
+  useEffect(() => {
+    if (isStandalone && authenticated) router.replace("/pwa/home")
+  }, [authenticated, isStandalone, router])
 
   async function installApp() {
     if (!installPrompt) return
@@ -134,7 +141,7 @@ export function PwaSetupFlow({ authenticated, userName }: PwaSetupFlowProps) {
           {step === 0 ? (
             <div className="mt-7 flex flex-col gap-5">
               {isInstalled ? (
-                <div className="flex items-start gap-3 rounded-2xl border border-border bg-background p-4" role="status"><Check className="mt-0.5 size-5 shrink-0 text-primary" /><div><p className="text-sm font-semibold">JFLX est installé</p><p className="mt-1 text-sm leading-relaxed text-muted-foreground">Vous utilisez déjà l’application depuis votre écran d’accueil.</p></div></div>
+                <div className="flex items-start gap-3 rounded-2xl border border-border bg-background p-4" role="status"><Check className="mt-0.5 size-5 shrink-0 text-primary" /><div><p className="text-sm font-semibold">JFLX est installé</p><p className="mt-1 text-sm leading-relaxed text-muted-foreground">{isStandalone ? "Vous utilisez actuellement l’application installée." : "Ouvrez l’icône JFLX de votre écran d’accueil pour lancer l’application dédiée."}</p></div></div>
               ) : installPrompt ? (
                 <Button type="button" onClick={() => void installApp()} className="h-12 w-full justify-center gap-2 rounded-xl font-semibold"><Download className="size-4" />Installer JFLX</Button>
               ) : (
