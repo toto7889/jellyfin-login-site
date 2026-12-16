@@ -9,14 +9,14 @@ import { useLocale } from "@/components/locale-provider"
 import { Button } from "@/components/ui/button"
 import { getResumeItems, type JellyfinSession } from "@/lib/jellyfin"
 
-export function ResumeView() {
+export function ResumeView({ basePath = "" }: { basePath?: string }) {
   const { session } = useJellyfin()
   if (!session) return null
 
-  return <ResumeContent session={session} />
+  return <ResumeContent session={session} basePath={basePath} />
 }
 
-function ResumeContent({ session }: { session: JellyfinSession }) {
+function ResumeContent({ session, basePath }: { session: JellyfinSession; basePath: string }) {
   const { language } = useLocale()
   const { data, error, isLoading, mutate } = useSWR(
     ["resume", session.userId, language],
@@ -44,15 +44,20 @@ function ResumeContent({ session }: { session: JellyfinSession }) {
             <Button variant="outline" className="mt-4 border-white/15 text-white hover:bg-white/10" onClick={() => void mutate()}>Réessayer</Button>
           </div>
         ) : data?.length ? (
-          <MediaRow title={`${data.length} titre${data.length > 1 ? "s" : ""} à continuer`} items={data} session={session} variant="wide" />
+          <MediaRow title={`${data.length} titre${data.length > 1 ? "s" : ""} à continuer`} items={data} session={session} variant="wide" basePath={basePath} />
         ) : (
           <div className="mx-4 flex flex-col items-center rounded-3xl border border-dashed border-white/15 bg-white/[.025] px-6 py-14 text-center sm:mx-7 lg:mx-10">
             <Clock3 className="size-10 text-white/35" />
             <h2 className="mt-5 text-xl font-semibold">Rien à reprendre pour le moment</h2>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-white/50">Démarrez un film ou un épisode : votre progression sera enregistrée pour le retrouver ici.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link href="/films" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:brightness-110"><Film className="size-4" />Explorer les films<ArrowRight className="size-4" /></Link>
-              <Link href="/series" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium text-white transition hover:bg-white/10"><Tv className="size-4" />Explorer les séries</Link>
+              {basePath ? <>
+                <Link href={`${basePath}/bibliotheque`} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:brightness-110"><Film className="size-4" />Ouvrir ma bibliothèque<ArrowRight className="size-4" /></Link>
+                <Link href={`${basePath}/collections`} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium text-white transition hover:bg-white/10"><Tv className="size-4" />Voir les collections</Link>
+              </> : <>
+                <Link href="/films" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:brightness-110"><Film className="size-4" />Explorer les films<ArrowRight className="size-4" /></Link>
+                <Link href="/series" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-medium text-white transition hover:bg-white/10"><Tv className="size-4" />Explorer les séries</Link>
+              </>}
             </div>
           </div>
         )}

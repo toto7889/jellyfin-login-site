@@ -20,11 +20,13 @@ type MediaCardProps = {
   item: BaseItem
   session: JellyfinSession
   variant?: "poster" | "wide"
+  basePath?: string
   onPreviewChange?: (active: boolean) => void
 }
 
-export function MediaCard({ item, session, variant = "poster", onPreviewChange }: MediaCardProps) {
+export function MediaCard({ item, session, variant = "poster", basePath = "", onPreviewChange }: MediaCardProps) {
   const isWide = variant === "wide"
+  const itemHref = `${basePath}/item/${encodeURIComponent(item.Id)}`
   const img = primaryImage(session.serverUrl, item, isWide ? 500 : 320)
   const [currentItem, setCurrentItem] = useState(item)
   const progress = currentItem.UserData?.PlayedPercentage ?? 0
@@ -173,7 +175,7 @@ export function MediaCard({ item, session, variant = "poster", onPreviewChange }
             {canPreview ? <button type="button" onClick={() => void openPlayback()} aria-label={`${hasStarted ? "Continuer" : "Lire"} ${item.Name}`} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground shadow-lg shadow-black/30 transition duration-200 hover:scale-[1.04] hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
               <Play className="size-3.5 fill-current" />{hasStarted ? "Continuer" : "Lire"}
             </button> : null}
-            <Link href={`/item/${item.Id}`} aria-label={`Voir les détails de ${item.Name}`} className="inline-flex size-10 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white shadow-lg backdrop-blur-md transition duration-200 hover:scale-105 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            <Link href={itemHref} aria-label={`Voir les détails de ${item.Name}`} className="inline-flex size-10 items-center justify-center rounded-full border border-white/35 bg-black/45 text-white shadow-lg backdrop-blur-md transition duration-200 hover:scale-105 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
               <ArrowUpRight className="size-4" />
             </Link>
           </div>
@@ -182,10 +184,10 @@ export function MediaCard({ item, session, variant = "poster", onPreviewChange }
         {progress > 0 && progress < 100 ? <div className="absolute inset-x-0 bottom-0 h-1.5 bg-background/60"><div className="h-full bg-primary" style={{ width: `${progress}%` }} /></div> : null}
       </div>
       <div className="min-w-0">
-        <Link href={`/item/${item.Id}`} className="block truncate text-sm font-medium text-foreground hover:text-primary">{item.Name}</Link>
+        <Link href={itemHref} className="block truncate text-sm font-medium text-foreground hover:text-primary">{item.Name}</Link>
         {subtitle ? <p className="truncate text-xs text-muted-foreground">{subtitle}</p> : null}
       </div>
-      {playerOpen ? <VideoPlayer session={session} itemId={currentItem.Id} title={currentItem.Type === "Episode" ? currentItem.Name : item.Name} subtitle={currentItem.Type === "Episode" ? currentItem.SeriesName ?? item.SeriesName : undefined} backdropUrl={backdropImage(session.serverUrl, item, 1600)} startPositionTicks={currentItem.UserData?.PlaybackPositionTicks ?? 0} language={item.OriginalLanguage ?? item.Language} isSeriesEpisode={currentItem.Type === "Episode"} returnHref={`/item/${encodeURIComponent(item.Id)}`} onClose={() => setPlayerOpen(false)} /> : null}
+      {playerOpen ? <VideoPlayer session={session} itemId={currentItem.Id} title={currentItem.Type === "Episode" ? currentItem.Name : item.Name} subtitle={currentItem.Type === "Episode" ? currentItem.SeriesName ?? item.SeriesName : undefined} backdropUrl={backdropImage(session.serverUrl, item, 1600)} startPositionTicks={currentItem.UserData?.PlaybackPositionTicks ?? 0} language={item.OriginalLanguage ?? item.Language} isSeriesEpisode={currentItem.Type === "Episode"} returnHref={itemHref} onClose={() => setPlayerOpen(false)} /> : null}
     </div>
   )
 }

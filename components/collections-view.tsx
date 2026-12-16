@@ -7,7 +7,7 @@ import { MediaCard } from "@/components/media-card"
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { getCollections, getItem, getItems, primaryImage } from "@/lib/jellyfin"
 
-export function CollectionsView({ collectionId }: { collectionId?: string }) {
+export function CollectionsView({ collectionId, basePath = "" }: { collectionId?: string; basePath?: string }) {
   const { session } = useJellyfin()
   const { data, error, isLoading } = useSWR(
     session ? ["collections", session.userId, collectionId] : null,
@@ -31,7 +31,7 @@ export function CollectionsView({ collectionId }: { collectionId?: string }) {
     <div className="mx-auto max-w-7xl"><p className="mb-2 text-xs font-semibold uppercase tracking-[.24em] text-[#f2bb55]">Votre catalogue Jellyfin</p><h1 className="text-4xl font-black tracking-tight sm:text-5xl">Collections</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">Vos sagas, regroupements et sélections, réunis au même endroit.</p>
       {data.collections.length ? <div className="mt-9 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">{data.collections.map((collection) => {
         const image = primaryImage(session.serverUrl, collection, 480)
-        return <Link key={collection.Id} href={`/collections/${encodeURIComponent(collection.Id)}`} className="group block min-w-0 rounded-xl outline-none transition duration-300 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#f2bb55]">
+        return <Link key={collection.Id} href={`${basePath}/collections/${encodeURIComponent(collection.Id)}`} className="group block min-w-0 rounded-xl outline-none transition duration-300 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#f2bb55]">
           <div className="relative aspect-[2/3] overflow-hidden rounded-xl border border-white/10 bg-white/[.04] shadow-lg transition group-hover:border-white/30 group-hover:shadow-2xl">{image ? <img src={image} alt={`Affiche de la collection ${collection.Name}`} crossOrigin="anonymous" loading="lazy" className="size-full object-cover transition duration-500 group-hover:scale-105" /> : <div className="flex size-full items-center justify-center"><Layers3 className="size-10 text-white/30" /></div>}<div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent opacity-70 transition group-hover:opacity-100" /><span className="absolute bottom-3 left-3 right-3 text-sm font-semibold text-white">{collection.Name}</span></div>
         </Link>
       })}</div> : <div className="mt-10 rounded-2xl border border-dashed border-white/15 px-6 py-14 text-center"><Layers3 className="mx-auto size-8 text-white/35" /><p className="mt-3 text-sm text-white/55">Aucune collection Jellyfin n’est disponible pour ce compte.</p></div>}
@@ -43,7 +43,7 @@ export function CollectionsView({ collectionId }: { collectionId?: string }) {
 
   return <main className="min-h-screen overflow-hidden bg-[#08090c] px-5 pb-24 pt-7 text-white sm:px-8">
     <div className="mx-auto max-w-7xl">
-      <Link href="/collections" className="group inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[.035] px-4 text-xs font-medium text-white/65 transition duration-300 hover:border-white/25 hover:bg-white/[.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f2bb55]">
+      <Link href={`${basePath}/collections`} className="group inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-white/[.035] px-4 text-xs font-medium text-white/65 transition duration-300 hover:border-white/25 hover:bg-white/[.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f2bb55]">
         <ArrowLeft className="size-4 transition-transform duration-300 group-hover:-translate-x-1" />Toutes les collections
       </Link>
 

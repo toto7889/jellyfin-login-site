@@ -11,18 +11,20 @@ import {
   type JellyfinSession,
 } from "@/lib/jellyfin"
 
-export function LibraryView({ libraryId }: { libraryId: string }) {
+export function LibraryView({ libraryId, basePath = "" }: { libraryId: string; basePath?: string }) {
   const { session } = useJellyfin()
   if (!session) return null
-  return <LibraryContent session={session} libraryId={libraryId} />
+  return <LibraryContent session={session} libraryId={libraryId} basePath={basePath} />
 }
 
 function LibraryContent({
   session,
   libraryId,
+  basePath,
 }: {
   session: JellyfinSession
   libraryId: string
+  basePath: string
 }) {
   const { language } = useLocale()
   const { data, error, isLoading } = useSWR(
@@ -66,7 +68,7 @@ function LibraryContent({
       {data.items.length ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {data.items.map((item) => (
-            <MediaCard key={item.Id} item={item} session={session} />
+            <MediaCard key={item.Id} item={item} session={session} basePath={basePath} />
           ))}
         </div>
       ) : (
