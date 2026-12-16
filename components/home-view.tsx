@@ -72,7 +72,7 @@ function HomeContent({ session, cinemaMode }: { session: JellyfinSession; cinema
     data.resume[0] ?? data.latestByView.flatMap((l) => l.items)[0] ?? null
 
   return (
-    <div className={`min-h-screen bg-[#090a0d] pb-24 text-white netflix-fade-up ${cinemaMode ? "-mt-[68px]" : ""}`}>
+    <div className={`home-mobile-shell min-h-screen bg-[#090a0d] pb-24 text-white netflix-fade-up ${cinemaMode ? "-mt-[68px]" : ""}`}>
       {hero ? <Hero item={hero} session={session} cinemaMode={cinemaMode} /> : <div className="mx-auto flex min-h-[48dvh] max-w-5xl flex-col items-center justify-center px-6 text-center"><Library className="size-12 text-white/35" /><h1 className="mt-5 text-3xl font-semibold">{t("cinemaWelcome")}</h1><p className="mt-2 max-w-lg text-sm text-white/55">{t("addLibraries")}</p></div>}
       <main className={`mx-auto flex max-w-[1600px] flex-col gap-10 ${cinemaMode ? "pt-6" : "pt-8"}`}>
       <section className="flex flex-wrap items-end justify-between gap-4 px-4 sm:px-7 lg:px-10"><div><p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.24em] text-[#d9a76a]"><Clapperboard className="size-4" />{t("siteUniverse")}</p><h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">{t("featured")}</h2><p className="mt-2 text-sm text-white/50">{t("mediaTagline")}</p></div><div className="flex flex-wrap gap-2"><Link href="/films" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[.04] px-4 text-sm text-white/75 transition hover:bg-white/10"><Film className="size-4" />{t("films")}</Link><Link href="/series" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[.04] px-4 text-sm text-white/75 transition hover:bg-white/10"><Tv className="size-4" />{t("series")}</Link></div></section>
@@ -124,7 +124,7 @@ function Hero({ item, session, cinemaMode }: { item: BaseItem; session: Jellyfin
   const backdrop = backdropImage(session.serverUrl, item, 1600)
 
   return (
-    <section className={`relative w-full overflow-hidden netflix-scale-in ${cinemaMode ? "h-[82dvh] min-h-[600px]" : "h-[58dvh] min-h-96"}`}>
+    <section className={`home-mobile-hero relative w-full overflow-hidden netflix-scale-in ${cinemaMode ? "h-[82dvh] min-h-[600px]" : "h-[58dvh] min-h-96"}`}>
       {backdrop ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img

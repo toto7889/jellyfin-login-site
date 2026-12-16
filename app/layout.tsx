@@ -8,6 +8,7 @@ import { SiteStatusBoundary } from '@/components/site-status-boundary'
 import { JellyfinProvider } from '@/components/jellyfin-provider'
 import { LocaleProvider } from '@/components/locale-provider'
 import { DeploymentUpdateNotice } from '@/components/deployment-update-notice'
+import { PwaInstallPromotion } from '@/components/pwa-install-promotion'
 import { isLocaleLanguage, isLocaleRegion, type LocaleRegion } from '@/lib/locale'
 import { getSiteFeatures } from '@/lib/site-features'
 import { OfflineSupport } from '@/components/offline-support'
@@ -25,7 +26,17 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: { default: 'JFLX — Films, séries et TV', template: '%s · JFLX' },
   description: 'Explorez votre médiathèque Jellyfin : films, séries, favoris et télévision en direct.',
-  icons: { icon: '/favicon.svg' },
+  applicationName: 'JFLX',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'JFLX' },
+  icons: {
+    icon: [
+      { url: '/jflx-pwa-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/jflx-pwa-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-icon.png',
+  },
   generator: 'v0.app',
 }
 
@@ -54,11 +65,11 @@ export default async function RootLayout({
   const languageSelectionPaths = ['/change-langue', '/mobile/langue/page', '/ordi/lange/page', '/ordi/langue/page', '/tablette/langue/page', '/tabllete/langue/page']
   const recoveryPaths = ['/recovery', '/dem/sansechech/site']
   const isSafeMode = siteStatus.mode === 'safe_development' || siteStatus.mode === 'safe_maintenance'
-  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/login' || pathname === '/bloc/no-ip' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
+  const isPublicRoute = languageSelectionPaths.includes(pathname) || recoveryPaths.includes(pathname) || pathname === '/jelly/acces' || pathname === '/statut/site' || pathname === '/login' || pathname === '/pwa' || pathname === '/bloc/no-ip' || pathname === '/a-propos' || pathname === '/help' || pathname === '/releases' || pathname === '/hors-ligne' || pathname === '/film-attente' || pathname === '/unavailable' || pathname.startsWith('/errors/') || statusPreviewPaths.includes(pathname)
 
   if (isSafeMode && pathname !== '/dem/sansechech/site' && pathname !== '/recovery' && pathname !== '/bloc/no-ip' && !isAdminPath) redirect('/dem/sansechech/site')
   const protectedPrefixes = ['/admin', '/cast', '/collections', '/favorites', '/films', '/genres', '/guide-tv', '/ip', '/item', '/library', '/music', '/music-videos', '/people', '/resume', '/search', '/securite', '/series', '/settings', '/tv', '/verification', '/verif-ip-sec']
-  const isProtectedRoute = pathname === '/' || pathname === '/ordi' || pathname === '/mobil' || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  const isProtectedRoute = pathname === '/' || pathname === '/ordi' || pathname === '/mobil' || pathname.startsWith('/pwa/') || protectedPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 
   if (isProtectedRoute) {
     const clientIp = getTrustedClientIp(requestHeaders)
@@ -86,6 +97,7 @@ export default async function RootLayout({
               {children}
               <SecurityConnectionAlert />
               <DeploymentUpdateNotice initialVersion={process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.VERCEL_DEPLOYMENT_ID ?? 'development'} />
+              <PwaInstallPromotion />
             </JellyfinProvider>
           </SiteStatusBoundary>
         </LocaleProvider>

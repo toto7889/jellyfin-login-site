@@ -68,6 +68,19 @@ export function JellyfinProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
+    if (!session) return
+    const disconnectOnPageLeave = () => {
+      void fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+      }).catch(() => undefined)
+    }
+    window.addEventListener("pagehide", disconnectOnPageLeave)
+    return () => window.removeEventListener("pagehide", disconnectOnPageLeave)
+  }, [session])
+
+  useEffect(() => {
     document.documentElement.dataset.density = preferences.compact ? "compact" : "comfortable"
     document.documentElement.dataset.accent = preferences.accent
     document.documentElement.dataset.reduceMotion = preferences.reduceMotion ? "true" : "false"

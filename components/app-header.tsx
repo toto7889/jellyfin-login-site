@@ -4,12 +4,14 @@ import Link from "next/link"
 import { createPortal } from "react-dom"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useCallback, useEffect, useState } from "react"
-import { CalendarDays, Check, ChevronDown, Clock3, Heart, Home, LogOut, Search, Settings, Tv, X, ShieldCheck, GitBranch, Cast, Clapperboard, Film, Layers3, Music2, MonitorPlay, Languages, Activity } from "lucide-react"
+import useSWR from "swr"
+import { CalendarDays, Check, ChevronDown, Clock3, Heart, Home, LogOut, Search, Settings, Tv, X, ShieldCheck, GitBranch, Cast, Clapperboard, Film, Layers3, Music2, MonitorPlay, Languages, Activity, Smartphone } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { LanguageSwitcher } from "@/components/language-switcher"
 import { useLocale } from "@/components/locale-provider"
+import { searchItems } from "@/lib/jellyfin"
 
 function AppHeaderContent() {
   const { session, logout, preferences, updatePreferences } = useJellyfin()
@@ -19,6 +21,12 @@ function AppHeaderContent() {
   const searchParams = useSearchParams()
   const [query, setQuery] = useState(searchParams.get("q") ?? "")
   const [searchOpen, setSearchOpen] = useState(false)
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const { data: suggestions = [], isLoading: suggestionsLoading } = useSWR(
+    session && query.trim().length >= 2 ? ["header-search", session.userId, query.trim()] : null,
+    () => session ? searchItems(session, query.trim()) : Promise.resolve([]),
+    { keepPreviousData: true, dedupingInterval: 15_000, revalidateOnFocus: false },
+  )
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -44,7 +52,10 @@ function AppHeaderContent() {
   function onSearch(e: React.FormEvent) {
     e.preventDefault()
     const q = query.trim()
-    if (q) router.push(`/search?q=${encodeURIComponent(q)}`)
+    if (q) {
+      setSuggestionsOpen(false)
+      router.push(`/search/film/?q=${encodeURIComponent(q)}`)
+    }
   }
   function doLogout() {
     setLoggingOut(true)
@@ -69,20 +80,27 @@ function AppHeaderContent() {
             <span className="text-[26px] font-black tracking-[-.08em] text-[#e50914] transition-transform group-hover:scale-110">JFLX</span>
             <span className="hidden text-[10px] font-semibold tracking-[.28em] text-white/45 sm:block">JELLYFIN</span>
           </Link>
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Navigation principale">
-            <Link href="/" className={`rounded-md px-3 py-2 text-sm transition ${pathname === "/" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Home className="mr-1.5 inline size-4" />{t("home")}</Link>
-            <Link href="/tv" className={`rounded-md px-3 py-2 text-sm transition ${pathname === "/tv" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Tv className="mr-1.5 inline size-4" />{t("tv")}</Link>
-            <Link href="/films" aria-current={pathname.startsWith("/films") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/films") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Film className="mr-1.5 inline size-4" />{t("films")}</Link>
-            <Link href="/series" aria-current={pathname.startsWith("/series") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/series") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Clapperboard className="mr-1.5 inline size-4" />{t("series")}</Link>
-            <Link href="/guide-tv" aria-current={pathname.startsWith("/guide-tv") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/guide-tv") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><CalendarDays className="mr-1.5 inline size-4" />{t("guide")}</Link>
-            <Link href="/collections" aria-current={pathname.startsWith("/collections") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/collections") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Layers3 className="mr-1.5 inline size-4" />{t("collections")}</Link>
-            <Link href="/music" aria-current={pathname.startsWith("/music") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/music") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Music2 className="mr-1.5 inline size-4" />{t("music")}</Link>
-            <Link href="/cast" aria-current={pathname.startsWith("/cast") ? "page" : undefined} className={`rounded-md px-3 py-2 text-sm transition ${pathname.startsWith("/cast") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Cast className="mr-1.5 inline size-4" />{t("cast")}</Link>
+          <nav className="no-scrollbar hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex" aria-label="Navigation principale">
+            <Link href="/" className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname === "/" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Home className="mr-1.5 inline size-4" />{t("home")}</Link>
+            <Link href="/tv" className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname === "/tv" ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Tv className="mr-1.5 inline size-4" />{t("tv")}</Link>
+            <Link href="/films" aria-current={pathname.startsWith("/films") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/films") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Film className="mr-1.5 inline size-4" />{t("films")}</Link>
+            <Link href="/series" aria-current={pathname.startsWith("/series") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/series") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Clapperboard className="mr-1.5 inline size-4" />{t("series")}</Link>
+            <Link href="/guide-tv" aria-current={pathname.startsWith("/guide-tv") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/guide-tv") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><CalendarDays className="mr-1.5 inline size-4" />{t("guide")}</Link>
+            <Link href="/collections" aria-current={pathname.startsWith("/collections") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/collections") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Layers3 className="mr-1.5 inline size-4" />{t("collections")}</Link>
+            <Link href="/music" aria-current={pathname.startsWith("/music") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/music") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Music2 className="mr-1.5 inline size-4" />{t("music")}</Link>
+            <Link href="/cast" aria-current={pathname.startsWith("/cast") ? "page" : undefined} className={`shrink-0 rounded-md px-2 py-2 text-xs transition ${pathname.startsWith("/cast") ? "font-semibold text-white" : "text-white/60 hover:text-white"}`}><Cast className="mr-1.5 inline size-4" />{t("cast")}</Link>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <form onSubmit={onSearch} className={`${searchOpen ? "w-[min(45vw,330px)]" : "w-0 md:w-[min(24vw,230px)]"} relative overflow-hidden transition-all duration-300`}>
+            <form onSubmit={onSearch} className={`${searchOpen ? "w-[min(72vw,380px)]" : "w-0 md:w-[min(24vw,260px)]"} relative z-50 transition-all duration-300`}>
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-white/50" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("search")} className="h-9 border-white/15 bg-white/[.08] pl-9 text-sm text-white placeholder:text-white/40 focus-visible:border-white/40 focus-visible:ring-0" />
+              <Input value={query} onChange={(e) => { setQuery(e.target.value); setSuggestionsOpen(true) }} onFocus={() => setSuggestionsOpen(true)} placeholder={t("searchPlaceholder")} aria-label={t("search")} aria-expanded={suggestionsOpen && query.trim().length >= 2} aria-controls="header-search-suggestions" autoComplete="off" className="h-10 rounded-xl border-white/15 bg-white/[.08] pl-9 text-sm text-white placeholder:text-white/40 focus-visible:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/20" />
+              {suggestionsOpen && query.trim().length >= 2 ? <div id="header-search-suggestions" role="listbox" aria-label="Suggestions de recherche" className="absolute inset-x-0 top-[calc(100%+0.5rem)] max-h-[min(65vh,28rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#111216]/98 p-2 shadow-2xl backdrop-blur-xl">
+                {suggestionsLoading && !suggestions.length ? <p role="status" className="px-3 py-4 text-sm text-white/55">Recherche en cours…</p> : suggestions.slice(0, 6).map((item) => <Link key={item.Id} role="option" aria-selected="false" href={`/item/${encodeURIComponent(item.Id)}`} onMouseDown={(event) => event.preventDefault()} onClick={() => setSuggestionsOpen(false)} className="flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm text-white/80 transition hover:bg-white/[.08] hover:text-white focus-visible:bg-white/[.08] focus-visible:outline-none">
+                  <span className="min-w-0"><span className="block truncate font-medium">{item.Name}</span><span className="block truncate text-xs text-white/45">{item.Type === "Movie" ? "Film" : item.Type === "Series" ? "Série" : item.Type === "Episode" ? "Épisode" : item.Type}</span></span><span className="shrink-0 text-xs text-white/45">{item.ProductionYear ?? "›"}</span>
+                </Link>)}
+                {!suggestionsLoading && !suggestions.length ? <p className="px-3 py-4 text-sm text-white/55">Aucun résultat instantané. Appuyez sur Entrée pour chercher.</p> : null}
+                <button type="submit" className="mt-1 flex min-h-10 w-full items-center gap-2 rounded-xl border-t border-white/10 px-3 pt-2 text-left text-xs font-semibold text-primary hover:bg-white/[.04]"><Search className="size-3.5" />Afficher tous les résultats</button>
+              </div> : null}
             </form>
             <Button variant="ghost" size="icon" className="text-white/70 hover:bg-white/10 hover:text-white md:hidden" onClick={() => setSearchOpen((v) => !v)} aria-label={t("search")}><Search className="size-5" /></Button>
             <div className="relative">
@@ -101,12 +119,13 @@ function AppHeaderContent() {
                   <Link role="menuitem" href="/admin" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><ShieldCheck className="size-4" /> {t("siteAdmin")}</Link>
                   <Link role="menuitem" href="/music" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Music2 className="size-4" /> {t("musicHub")}</Link>
                   <Link role="menuitem" href="/music-videos" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Film className="size-4" /> {t("clips")}</Link>
+                  <Link role="menuitem" href="/pwa" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Smartphone className="size-4" /> Application JFLX</Link>
                   <Link role="menuitem" href="/guide-tv" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><CalendarDays className="size-4" /> {t("guide")}</Link>
                   <Link role="menuitem" href="/collections" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Layers3 className="size-4" /> {t("collections")}</Link>
                   <Link role="menuitem" href="/genres" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Clapperboard className="size-4" /> {t("genres")}</Link>
                   <Link role="menuitem" href="/cast" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Cast className="size-4" /> {t("distribution")}</Link>
                   <Link role="menuitem" href="/securite" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><ShieldCheck className="size-4" /> {t("security")}</Link>
-                  <Link role="menuitem" href="/etat-services" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Activity className="size-4" /> État des services</Link>
+                  <Link role="menuitem" href="/statut/site" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><Activity className="size-4" /> État des services</Link>
                   <Link role="menuitem" href="/releases" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><GitBranch className="size-4" /> {t("news")}</Link>
                   <Link role="menuitem" href="/a-propos" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/75 hover:bg-white/10 hover:text-white"><MonitorPlay className="size-4" /> {t("about")}</Link>
                   <div className="px-3 py-3">

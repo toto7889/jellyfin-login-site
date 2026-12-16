@@ -1,7 +1,7 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { useEffect, useMemo, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import useSWR from "swr"
 import { Loader2, Search, SearchX, SlidersHorizontal } from "lucide-react"
 import { useJellyfin } from "@/components/jellyfin-provider"
@@ -9,22 +9,24 @@ import { MediaCard } from "@/components/media-card"
 import { searchItems, type BaseItem, type JellyfinSession } from "@/lib/jellyfin"
 
 const filters = [
-  { label: "Tout", value: "all" },
-  { label: "Films", value: "Movie" },
-  { label: "Séries", value: "Series" },
-  { label: "Épisodes", value: "Episode" },
+  { label: "Tout", value: "all", segment: "tout" },
+  { label: "Films", value: "Movie", segment: "film" },
+  { label: "Séries", value: "Series", segment: "serie" },
+  { label: "Épisodes", value: "Episode", segment: "episode" },
 ] as const
 
-export function SearchView() {
+export function SearchView({ initialType = "all" }: { initialType?: (typeof filters)[number]["value"] }) {
   const { session } = useJellyfin()
   const searchParams = useSearchParams()
   const q = searchParams.get("q")?.trim() ?? ""
   if (!session) return null
-  return <SearchContent session={session} query={q} />
+  return <SearchContent session={session} query={q} initialType={initialType} />
 }
 
-function SearchContent({ session, query }: { session: JellyfinSession; query: string }) {
-  const [type, setType] = useState<(typeof filters)[number]["value"]>("all")
+function SearchContent({ session, query, initialType }: { session: JellyfinSession; query: string; initialType: (typeof filters)[number]["value"] }) {
+  const router = useRouter()
+  const [type, setType] = useState<(typeof filters)[number]["value"]>(initialType)
+  useEffect(() => setType(initialType), [initialType])
   const [sort, setSort] = useState("relevance")
   const { data, error, isLoading } = useSWR(
     query ? ["search", session.userId, query] : null,
@@ -66,7 +68,7 @@ function SearchContent({ session, query }: { session: JellyfinSession; query: st
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par type">
               {filters.map((filter) => {
                 const count = filter.value === "all" ? data.length : data.filter((item) => item.Type === filter.value).length
-                return <button key={filter.value} type="button" onClick={() => setType(filter.value)} aria-pressed={type === filter.value} className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${type === filter.value ? "bg-foreground text-background" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
+                return <button key={filter.value} type="button" onClick={() => { setType(filter.value); router.push(`/search/${filter.segment}/${query ? `?q=${encodeURIComponent(query)}` : ""}`) }} aria-pressed={type === filter.value} className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${type === filter.value ? "bg-foreground text-background" : "bg-secondary text-muted-foreground hover:text-foreground"}`}>
                   {filter.label}<span className="ml-2 text-xs opacity-65">{count}</span>
                 </button>
               })}
@@ -77,8 +79,8 @@ function SearchContent({ session, query }: { session: JellyfinSession; query: st
               </select>
             </label>
           </div>
-          <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">{results.length} résultat{results.length > 1 ? "s" : ""}</p>
-          {results.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">{results.map((item: BaseItem) => <MediaCard key={item.Id} item={item} session={session} />)}</div> : <div className="flex flex-col items-center gap-3 py-16 text-center text-muted-foreground"><SearchX className="size-9" /><p>Aucun résultat dans cette catégorie.</p></div>}
+          <div className="mb-5 flex items-end justify-between gap-4 border-b border-border pb-3"><p className="text-sm font-medium text-foreground" aria-live="polite">{results.length} résultat{results.length > 1 ? "s" : ""}<span className="ml-2 text-muted-foreground">pour « {query} »</span></p><span className="hidden text-xs text-muted-foreground sm:inline">Survolez une affiche pour lancer l’aperçu</span></div>
+          {results.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-4 sm:gap-5">{results.map((item: BaseItem) => <MediaCard key={item.Id} item={item} session={session} />)}</div> : <div className="flex flex-col items-center gap-3 py-16 text-center text-muted-foreground"><SearchX className="size-9" /><p>Aucun résultat dans cette catégorie.</p></div>}
         </>
       ) : (
         <div className="flex flex-col items-center gap-3 py-20 text-center text-muted-foreground"><SearchX className="size-10" /><p>Aucun résultat trouvé.</p></div>

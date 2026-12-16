@@ -11,8 +11,8 @@ import { Input } from "@/components/ui/input"
 import { backdropImage, formatClock, getLiveTvChannels, getLiveTvPrograms, primaryImage, type BaseItem, type JellyfinSession } from "@/lib/jellyfin"
 
 type PlayingChannel = { id: string; name: string; program?: string }
-const HOURS = 12
-const PIXELS_PER_MINUTE = 3
+const HOURS = 24
+const PIXELS_PER_MINUTE = 2
 
 export function TvGuideView() {
   const { session } = useJellyfin()
@@ -25,16 +25,16 @@ function TvGuideContent({ session }: { session: JellyfinSession }) {
   const [playing, setPlaying] = useState<PlayingChannel | null>(null)
   const [rangeStart] = useState(() => {
     const date = new Date()
-    date.setMinutes(0, 0, 0)
+    date.setHours(0, 0, 0, 0)
     return date
   })
   const rangeEnd = useMemo(() => new Date(rangeStart.getTime() + HOURS * 60 * 60 * 1000), [rangeStart])
   const { data, error, isLoading, mutate } = useSWR(
-    ["live-guide", session.userId, HOURS],
+    ["live-guide", session.userId, rangeStart.toISOString()],
     async () => {
       const channels = await getLiveTvChannels(session)
       try {
-        const programs = await getLiveTvPrograms(session, channels.map((channel) => channel.Id), HOURS)
+        const programs = await getLiveTvPrograms(session, channels.map((channel) => channel.Id), HOURS, rangeStart)
         return { channels, programs, scheduleUnavailable: false }
       } catch {
         const currentPrograms = channels.flatMap((channel) => channel.CurrentProgram ? [{ ...channel.CurrentProgram, ChannelId: channel.Id, ChannelName: channel.Name }] : [])
@@ -70,7 +70,7 @@ function TvGuideContent({ session }: { session: JellyfinSession }) {
         <div>
           <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.24em] text-[#d9a76a]"><CalendarDays className="size-4" />Programme TV</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Le guide des programmes</h1>
-          <p className="mt-2 max-w-2xl text-sm text-white/55 sm:text-base">Toutes vos chaînes et leurs programmes, réunis dans une grille claire sur les 12 prochaines heures.</p>
+          <p className="mt-2 max-w-2xl text-sm text-white/55 sm:text-base">Le programme complet de la journée, chaîne par chaîne, avec les horaires locaux et le direct en cours.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/tv" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-white/[.04] px-4 text-sm text-white/75 transition hover:border-white/30 hover:bg-white/10"><Tv className="size-4" />Hub TV</Link>

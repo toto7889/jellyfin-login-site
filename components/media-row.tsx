@@ -9,6 +9,7 @@ type MediaRowProps = {
   items: BaseItem[]
   session: JellyfinSession
   variant?: "poster" | "wide"
+  basePath?: string
 }
 
 export function MediaRow({
@@ -16,6 +17,7 @@ export function MediaRow({
   items,
   session,
   variant = "poster",
+  basePath,
 }: MediaRowProps) {
   const [activePreviewId, setActivePreviewId] = useState<string | null>(null)
   if (!items.length) return null
@@ -36,6 +38,7 @@ export function MediaRow({
               item={item}
               session={session}
               variant={variant}
+              basePath={basePath}
               onPreviewChange={(active) => setActivePreviewId((current) => active ? item.Id : current === item.Id ? null : current)}
             />
           </div>

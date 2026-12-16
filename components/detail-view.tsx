@@ -7,6 +7,7 @@ import { ArrowDown, Check, ChevronRight, Clock3, Film, Heart, Loader2, Play, Sha
 import { useJellyfin } from "@/components/jellyfin-provider"
 import { useLocale } from "@/components/locale-provider"
 import { VideoPlayer } from "@/components/video-player"
+import { requestMobileLandscapeFullscreen } from "@/lib/immersive-cinema"
 import { MovieAvailability } from "@/components/movie-availability"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,10 +23,10 @@ import {
   type JellyfinSession,
 } from "@/lib/jellyfin"
 
-export function DetailView({ itemId, cinemaConfigured }: { itemId: string; cinemaConfigured: boolean }) {
+export function DetailView({ itemId, cinemaConfigured, basePath = "" }: { itemId: string; cinemaConfigured: boolean; basePath?: string }) {
   const { session } = useJellyfin()
   if (!session) return null
-  return <DetailContent session={session} itemId={itemId} cinemaConfigured={cinemaConfigured} />
+  return <DetailContent session={session} itemId={itemId} cinemaConfigured={cinemaConfigured} basePath={basePath} />
 }
 
 type PlayTarget = {
@@ -44,10 +45,12 @@ function DetailContent({
   session,
   itemId,
   cinemaConfigured,
+  basePath,
 }: {
   session: JellyfinSession
   itemId: string
   cinemaConfigured: boolean
+  basePath: string
 }) {
   const { preferences, toggleFavorite } = useJellyfin()
   const { language, t } = useLocale()
@@ -61,6 +64,7 @@ function DetailContent({
   }, [playing])
 
   function launchPlayback(target: PlayTarget) {
+    requestMobileLandscapeFullscreen()
     setLaunching(true)
     window.setTimeout(() => {
       setCachedPlayback(target)
@@ -160,13 +164,13 @@ function DetailContent({
         <div className="absolute inset-0 bg-[linear-gradient(0deg,#08090c_1%,rgba(8,9,12,.82)_21%,transparent_67%)]" />
 
         <header className="relative z-10 mx-auto flex max-w-[1500px] items-center justify-between px-5 py-5 sm:px-10">
-          <a href="/" className="text-xs font-bold uppercase tracking-[.28em] text-white/75 transition hover:text-white">JFLX <span className="ml-2 text-white/35">/ HUB</span></a>
+          <a href={basePath ? `${basePath}/home` : "/"} className="text-xs font-bold uppercase tracking-[.28em] text-white/75 transition hover:text-white">JFLX <span className="ml-2 text-white/35">/ HUB</span></a>
           <nav aria-label="Navigation média" className="hidden items-center gap-6 text-sm text-white/65 sm:flex">
             <a href="#fiche" className="transition hover:text-white">{t("preview")}</a>
             {isSeries ? <a href="#episodes" className="transition hover:text-white">{t("episodes")}</a> : null}
             <a href="#distribution" className="transition hover:text-white">{t("distribution")}</a>
           </nav>
-          <a href="/" aria-label="Retour à l’accueil" className="rounded-full border border-white/20 bg-black/20 px-4 py-2 text-sm text-white/80 backdrop-blur transition hover:bg-white/10">Catalogue</a>
+          <a href={basePath ? `${basePath}/home` : "/"} aria-label="Retour à l’accueil" className="rounded-full border border-white/20 bg-black/20 px-4 py-2 text-sm text-white/80 backdrop-blur transition hover:bg-white/10">Catalogue</a>
         </header>
 
         <div id="fiche" className="relative z-10 mx-auto flex min-h-[590px] max-w-[1500px] items-end px-5 pb-12 pt-16 sm:min-h-[650px] sm:px-10 sm:pb-16">
@@ -263,7 +267,7 @@ function DetailContent({
           previewDurationSeconds={cachedPlayback.previewDurationSeconds}
           isSeriesEpisode={isSeries && !cachedPlayback.previewMode}
           isOpen={Boolean(playing)}
-          returnHref={`/item/${encodeURIComponent(itemId)}`}
+          returnHref={`${basePath}/item/${encodeURIComponent(itemId)}`}
           onClose={() => setPlaying(null)}
         />
       ) : null}
