@@ -1,6 +1,6 @@
 import "server-only"
 import { isIP } from "node:net"
-import { and, asc, eq, gt, lt, or, isNull } from "drizzle-orm"
+import { asc, eq, gt, lt, or, isNull } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { jflxIpBlocks } from "@/lib/db/schema"
 import { getClientIpFingerprint } from "@/lib/jellyfin-session"
@@ -52,6 +52,10 @@ export async function removeManualIpBlock(ip: string) {
   await db.delete(jflxIpBlocks).where(eq(jflxIpBlocks.ipHash, getClientIpFingerprint(ip)))
 }
 
+export async function removeManualIpBlockByHash(ipHash: string) {
+  await db.delete(jflxIpBlocks).where(eq(jflxIpBlocks.ipHash, ipHash))
+}
+
 export async function listManualIpBlocks() {
   const now = new Date()
   await db.delete(jflxIpBlocks).where(lt(jflxIpBlocks.expiresAt, now))
@@ -64,7 +68,7 @@ export async function listManualIpBlocks() {
     .where(or(isNull(jflxIpBlocks.expiresAt), gt(jflxIpBlocks.expiresAt, now)))
     .orderBy(asc(jflxIpBlocks.createdAt))
   return records.map((record) => ({
-    id: record.ipHash.slice(0, 16),
+    id: record.ipHash,
     reason: record.reason,
     createdAt: record.createdAt.toISOString(),
     expiresAt: record.expiresAt?.toISOString() ?? null,
