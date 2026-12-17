@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { addManualIpBlock, listManualIpBlocks, normalizeIpAddress, removeManualIpBlock } from "@/lib/ip-blocks"
+import { addManualIpBlock, listManualIpBlocks, normalizeIpAddress, removeManualIpBlock, removeManualIpBlockByHash } from "@/lib/ip-blocks"
 import { isJellyfinAdministrator } from "@/lib/jellyfin"
 import { getCurrentJellyfinServerSession, isSameOriginRequest } from "@/lib/jellyfin-session"
 
@@ -48,10 +48,13 @@ export async function DELETE(request: Request) {
   const session = await getAdminSession()
   if (!session) return NextResponse.json({ error: "Réservé aux administrateurs Jellyfin." }, { status: 403, headers: noStore })
   const body = await request.json().catch(() => null) as Record<string, unknown> | null
+  const id = typeof body?.id === "string" ? body.id : ""
   const ip = normalizeIpAddress(body?.ip)
-  if (!ip) return NextResponse.json({ error: "Adresse IP invalide." }, { status: 400, headers: noStore })
+  if (id && !/^[a-f0-9]{64}$/.test(id)) return NextResponse.json({ error: "Identifiant de blocage invalide." }, { status: 400, headers: noStore })
+  if (!id && !ip) return NextResponse.json({ error: "Adresse IP ou identifiant invalide." }, { status: 400, headers: noStore })
   try {
-    await removeManualIpBlock(ip)
+    if (id) await removeManualIpBlockByHash(id)
+    else if (ip) await removeManualIpBlock(ip)
     return NextResponse.json({ blocks: await listManualIpBlocks() }, { headers: noStore })
   } catch {
     return NextResponse.json({ error: "Impossible de retirer le blocage." }, { status: 503, headers: noStore })

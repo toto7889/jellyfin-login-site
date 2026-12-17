@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { cookies, headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { AUTH_COOKIE_NAME, getJellyfinServerSession, getTrustedClientIp, isClientTemporarilyBlocked } from '@/lib/jellyfin-session'
+import { isManuallyBlockedIp } from '@/lib/ip-blocks'
 import { SiteStatusBoundary } from '@/components/site-status-boundary'
 import { JellyfinProvider } from '@/components/jellyfin-provider'
 import { LocaleProvider } from '@/components/locale-provider'
@@ -73,7 +74,9 @@ export default async function RootLayout({
 
   if (isProtectedRoute) {
     const clientIp = getTrustedClientIp(requestHeaders)
-    if (await isClientTemporarilyBlocked(clientIp)) redirect('/bloc/no-ip')
+    const accessBlocked = await isClientTemporarilyBlocked(clientIp)
+    const canManageOwnIpBlock = pathname === '/admin/ip' && await isManuallyBlockedIp(clientIp)
+    if (accessBlocked && !canManageOwnIpBlock) redirect('/bloc/no-ip')
   }
 
   if (isProtectedRoute && (siteStatus.mode === 'online' || isAdminPath)) {

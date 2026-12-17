@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { isCountryBlocked } from "@/lib/blocked-countries"
+import { isManuallyBlockedIp } from "@/lib/ip-blocks"
+import { getTrustedClientIp, isSameOriginRequest } from "@/lib/jellyfin-session"
 import { defaultLanguageForRegion, isLocaleLanguage, isLocaleRegion, regionForCountry, type LocaleRegion } from "@/lib/locale"
 
 function isInfrastructurePath(pathname: string) {
@@ -18,6 +20,33 @@ export async function proxy(request: NextRequest) {
   const staticAsset = pathname.startsWith("/_next/") || /\.[^/]+$/.test(pathname)
   const countryCode = request.headers.get("x-vercel-ip-country")?.trim().toUpperCase()
   const isCanonicalSecurityRoute = routePath === "/bloc/no-ip"
+  const apiRoute = routePath === "/api" || routePath.startsWith("/api/")
+  const ipManagementRoute = routePath === "/admin/ip" || routePath === "/api/admin/ip-blocks"
+  const ipStatusRoute = routePath === "/api/security/ip"
+
+  if (apiRoute && !isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Origine non autorisée." }, { status: 403, headers: { "Cache-Control": "no-store" } })
+  }
+
+  if (!staticAsset && !ipManagementRoute && !ipStatusRoute && !isCanonicalSecurityRoute) {
+    try {
+      if (await isManuallyBlockedIp(getTrustedClientIp(request.headers))) {
+        if (apiRoute) {
+          return NextResponse.json({ error: "Adresse IP bloquée." }, { status: 403, headers: { "Cache-Control": "no-store" } })
+        }
+        const blockedUrl = request.nextUrl.clone()
+        blockedUrl.pathname = "/bloc/no-ip"
+        blockedUrl.search = ""
+        return NextResponse.redirect(blockedUrl, 307)
+      }
+    } catch {
+      if (apiRoute) {
+        return NextResponse.json({ error: "Vérification d’accès indisponible." }, { status: 503, headers: { "Cache-Control": "no-store" } })
+      }
+      return new NextResponse("Vérification d’accès indisponible.", { status: 503, headers: { "Cache-Control": "no-store" } })
+    }
+  }
+
   if (!adminRoute && !isCanonicalSecurityRoute && !staticAsset && await isCountryBlocked(countryCode)) {
     const languageCookie = request.cookies.get("jflx_language")?.value
     const language = isLocaleLanguage(languageCookie) ? languageCookie : "fr"

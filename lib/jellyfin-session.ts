@@ -187,7 +187,7 @@ export function isSameOriginRequest(request: Request) {
     const urlHost = new URL(request.url).host.toLowerCase()
     const trustedHosts = new Set([forwardedHost, requestHost, urlHost].filter(Boolean))
 
-    return trustedHosts.has(originHost) || fetchSite === "same-origin"
+    return trustedHosts.has(originHost)
   } catch {
     return false
   }
